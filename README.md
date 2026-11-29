@@ -38,7 +38,7 @@ npx --allow-git=all --yes github:oneandroid-max/contextguard-mcp clip ./pr-page.
 claude mcp add contextguard -- npx --allow-git=all -y github:oneandroid-max/contextguard-mcp --mcp
 ```
 
-### `.mcp.json` / `.cursor/mcp.json`
+### `.mcp.json` / `.cursor/mcp.json` (Local `stdio`)
 
 ```json
 {
@@ -46,6 +46,21 @@ claude mcp add contextguard -- npx --allow-git=all -y github:oneandroid-max/cont
     "contextguard": {
       "command": "npx",
       "args": ["--allow-git=all", "-y", "github:oneandroid-max/contextguard-mcp", "--mcp"]
+    }
+  }
+}
+```
+
+### Hosted Remote Streamable HTTP MCP (`0` Local Install)
+
+Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/api/mcp`** (verified Official MCP Registry namespace `com.secondforeman/contextguard` & `com.secondforeman/bidradar`):
+
+```json
+{
+  "mcpServers": {
+    "secondforeman-suite": {
+      "type": "streamable-http",
+      "url": "https://secondforeman.com/api/mcp"
     }
   }
 }
