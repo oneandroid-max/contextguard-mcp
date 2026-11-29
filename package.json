@@ -1,0 +1,40 @@
+{
+  "name": "contextguard-mcp",
+  "version": "1.0.0",
+  "description": "Zero-dependency CLI & Model Context Protocol (MCP) server to audit AI-coding token burn, compile <5 KB START.md boot cards, stop context-compaction loops, and search open public B2B RFPs.",
+  "type": "module",
+  "bin": {
+    "contextguard": "./bin/contextguard.mjs",
+    "contextguard-mcp": "./bin/contextguard.mjs"
+  },
+  "exports": {
+    ".": "./src/core.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/contextguard.test.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "claude-code",
+    "cursor",
+    "codex",
+    "token-optimization",
+    "context-compaction",
+    "claude-md",
+    "agents-md",
+    "bidradar",
+    "government-rfp"
+  ],
+  "author": "Second Foreman LLC <hello@secondforeman.com> (https://secondforeman.com)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/oneandroid-max/contextguard-mcp.git"
+  },
+  "homepage": "https://secondforeman.com/contextguard/"
+}
