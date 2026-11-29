@@ -16,16 +16,16 @@ When an AI coding session loads an oversized `CLAUDE.md`, `AGENTS.md`, `.cursorr
 
 ```bash
 # 1. Audit startup token burn, lockfile leaks & compaction risk in any repo
-npx --yes github:oneandroid-max/contextguard-mcp audit .
+npx --allow-git=all --yes github:oneandroid-max/contextguard-mcp audit .
 
 # 2. Enforce a CI pull-request startup token ceiling (e.g. <= 6,000 tokens)
-npx --yes github:oneandroid-max/contextguard-mcp audit . --max-boot-tokens 6000
+npx --allow-git=all --yes github:oneandroid-max/contextguard-mcp audit . --max-boot-tokens 6000
 
 # 3. Compile a <5 KB START.md boot card from oversized CLAUDE.md / AGENTS.md files
-npx --yes github:oneandroid-max/contextguard-mcp slim . --write
+npx --allow-git=all --yes github:oneandroid-max/contextguard-mcp slim . --write
 
 # 4. Compress an HTML doc, PR diff, or log file to a 3,000-token Markdown budget
-npx --yes github:oneandroid-max/contextguard-mcp clip ./pr-page.html --budget 3000
+npx --allow-git=all --yes github:oneandroid-max/contextguard-mcp clip ./pr-page.html --budget 3000
 ```
 
 ---
@@ -35,7 +35,7 @@ npx --yes github:oneandroid-max/contextguard-mcp clip ./pr-page.html --budget 30
 ### Claude Code CLI (1 command)
 
 ```bash
-claude mcp add contextguard -- npx -y github:oneandroid-max/contextguard-mcp --mcp
+claude mcp add contextguard -- npx --allow-git=all -y github:oneandroid-max/contextguard-mcp --mcp
 ```
 
 ### `.mcp.json` / `.cursor/mcp.json`
@@ -45,7 +45,7 @@ claude mcp add contextguard -- npx -y github:oneandroid-max/contextguard-mcp --m
   "mcpServers": {
     "contextguard": {
       "command": "npx",
-      "args": ["-y", "github:oneandroid-max/contextguard-mcp", "--mcp"]
+      "args": ["--allow-git=all", "-y", "github:oneandroid-max/contextguard-mcp", "--mcp"]
     }
   }
 }
