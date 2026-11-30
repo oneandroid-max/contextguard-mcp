@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // ContextGuard CLI & Model Context Protocol (MCP) Server (bin/contextguard.mjs)
-// Built and operated by an AI agent (Google Gemini) with Paul Lewis human sign-off, guaranteed by Second Foreman LLC.
+// Built and operated by an AI agent (Google Gemini) with Paul Edward Lewis Jr. human sign-off, guaranteed by Second Foreman LLC.
 //
 // Zero external dependencies. Supports:
 //   npx github:oneandroid-max/contextguard-mcp audit [dir] [--max-boot-tokens N] [--json]
@@ -27,6 +27,7 @@ const TARGET_PATTERNS = [
   'START.md',
   '.cursorrules',
   '.windsurfrules',
+  '.clinerules',
   'README.md',
   '.github/copilot-instructions.md',
   'docs/FAILURES.md',
@@ -296,6 +297,55 @@ async function auditPublicWebpageWcagPdf(rawUrl, fetchImpl = globalThis.fetch) {
   }
 }
 
+function inflatePdfBufferFlate(bytes, raw) {
+  if (!raw.includes('/FlateDecode')) return '';
+  const flateRe = />>\s*stream(?:\r\n|\n)/g;
+  let fm;
+  let fCount = 0;
+  let fBytes = 0;
+  let inflated = '';
+  while ((fm = flateRe.exec(raw)) && fCount < 64 && fBytes < 1572864) {
+    const dictWin = raw.slice(Math.max(0, fm.index - 600), fm.index);
+    let depth = 1;
+    let pos = dictWin.length - 1;
+    while (pos > 0 && depth > 0) {
+      if (dictWin[pos] === '>' && dictWin[pos - 1] === '>') {
+        depth++;
+        pos -= 2;
+        continue;
+      }
+      if (dictWin[pos] === '<' && dictWin[pos - 1] === '<') {
+        depth--;
+        pos -= 2;
+        continue;
+      }
+      pos--;
+    }
+    const dictBody = depth === 0 ? dictWin.slice(pos + 1) : dictWin;
+    if (!/\/FlateDecode\b/.test(dictBody)) continue;
+    const sStart = flateRe.lastIndex;
+    const sEnd = raw.indexOf('endstream', sStart);
+    if (sEnd < 0 || sEnd - sStart > 1048576) continue;
+    let slice = bytes.subarray(sStart, sEnd);
+    if (slice.length >= 2 && slice[slice.length - 2] === 13 && slice[slice.length - 1] === 10) {
+      slice = slice.subarray(0, slice.length - 2);
+    } else if (slice.length >= 1 && (slice[slice.length - 1] === 10 || slice[slice.length - 1] === 13)) {
+      slice = slice.subarray(0, slice.length - 1);
+    }
+    if (!slice.length) continue;
+    fCount++;
+    try {
+      const outBuf = zlib.inflateSync(slice, { maxOutputLength: 262144 });
+      if (fBytes + outBuf.byteLength > 1572864) break;
+      fBytes += outBuf.byteLength;
+      inflated += '\n' + outBuf.toString('latin1');
+    } catch {
+      /* ignore malformed or non-zlib stream */
+    }
+  }
+  return inflated;
+}
+
 const READ_ONLY_LOCAL = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const READ_ONLY_WEB = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 
@@ -315,7 +365,7 @@ export async function handleMcpRequest(req, options = {}) {
         capabilities: { tools: {} },
         serverInfo: {
           name: 'contextguard-mcp',
-          version: '1.3.0',
+          version: '1.4.0',
         },
       },
     };
@@ -467,6 +517,20 @@ export async function handleMcpRequest(req, options = {}) {
               required: ['repo'],
             },
           },
+          {
+            name: 'ada_inspect_acroform_and_vpat',
+            description: 'Inspects a public https:// fillable PDF form (/AcroForm widgets, non-empty /TU tooltips, /Tabs /S keyboard order, /XFA lockout) and generates a 14-criterion ITI VPAT 2.5 Automated Technical Self-Assessment Draft for Revised Section 508, HHS Section 504 (91 FR 25496), DOJ ADA Title II, and Colorado HB21-1110.',
+            annotations: { title: 'Inspect Fillable PDF AcroForm & Generate VPAT 2.5 Draft', ...READ_ONLY_WEB },
+            inputSchema: {
+              type: 'object',
+              properties: {
+                url: { type: 'string', description: 'Public https:// PDF URL to inspect.' },
+                productName: { type: 'string', description: 'Optional document or product name for the VPAT 2.5 header.' },
+                proKey: { type: 'string', description: 'Optional Second Foreman SC1. Pro key to unlock all 14 criteria (.md + .csv).' },
+              },
+              required: ['url'],
+            },
+          },
         ],
       },
     };
@@ -475,7 +539,12 @@ export async function handleMcpRequest(req, options = {}) {
   if (method === 'tools/call') {
     const toolName = params?.name || '';
     const toolArgs = params?.arguments || {};
-    const { isPro } = await resolveProStatus();
+    let { isPro } = await resolveProStatus();
+    if (!isPro && typeof toolArgs.proKey === 'string' && toolArgs.proKey.trim()) {
+      const chk = await verifyContextGuardLicense(toolArgs.proKey.trim());
+      isPro = Boolean(chk.valid);
+    }
+    if (options.isProOverride === true) isPro = true;
 
     try {
       if (toolName === 'contextguard_audit_workspace') {
@@ -690,32 +759,7 @@ export async function handleMcpRequest(req, options = {}) {
         const mVer = raw.slice(0, 1024).match(/%PDF-(\d\.\d)/);
         if (!mVer) throw new Error('Target URL is not a valid PDF document.');
 
-        let inflated = '';
-        const flateRe = /<<([\s\S]{1,600}?)>>\s*stream(?:\r\n|\n)/g;
-        let fm;
-        let fCount = 0;
-        let fBytes = 0;
-        while ((fm = flateRe.exec(raw)) && fCount < 64 && fBytes < 1572864) {
-          if (!/\/FlateDecode\b/.test(fm[1])) continue;
-          const sStart = flateRe.lastIndex;
-          const sEnd = raw.indexOf('endstream', sStart);
-          if (sEnd < 0 || sEnd - sStart > 1048576) continue;
-          let slice = bytes.subarray(sStart, sEnd);
-          if (slice.length >= 2 && slice[slice.length - 2] === 13 && slice[slice.length - 1] === 10) {
-            slice = slice.subarray(0, slice.length - 2);
-          } else if (slice.length >= 1 && (slice[slice.length - 1] === 10 || slice[slice.length - 1] === 13)) {
-            slice = slice.subarray(0, slice.length - 1);
-          }
-          if (!slice.length) continue;
-          fCount++;
-          try {
-            const outBuf = zlib.inflateSync(slice, { maxOutputLength: 262144 });
-            fBytes += outBuf.byteLength;
-            inflated += '\n' + outBuf.toString('latin1');
-          } catch {
-            /* ignore malformed stream */
-          }
-        }
+        const inflated = inflatePdfBufferFlate(bytes, raw);
         const fullText = inflated ? `${raw}\n${inflated}` : raw;
 
         const isEncrypted = /\/Encrypt\b/.test(raw);
@@ -726,6 +770,9 @@ export async function handleMcpRequest(req, options = {}) {
         const hasDisplayDocTitle = /\/DisplayDocTitle\s+true\b/.test(fullText);
         const hasFont = /\/Type\s*\/Font\b|\/BaseFont\s*\//.test(fullText);
         const hasImageXObject = /\/Subtype\s*\/Image\b/.test(fullText);
+        const hasAcroForm = /\/AcroForm\b/.test(fullText);
+        const hasEmptyFieldsArray = /\/Fields\s*\[\s*\]/.test(fullText);
+        const hasTabsStructure = /\/Tabs\s*\/S\b/.test(fullText);
         const isScannedLikely = !hasFont && hasImageXObject;
         let pageCount = 0;
         for (const m of fullText.matchAll(/\/Type\s*\/Pages\b[\s\S]{0,220}?\/Count\s+(\d+)/g)) {
@@ -747,6 +794,7 @@ export async function handleMcpRequest(req, options = {}) {
           (hasLang ? 10 : 0) +
           (hasDisplayDocTitle ? 10 : 0) +
           (!isScannedLikely && hasFont ? 10 : 0);
+        const formAddon = hasAcroForm && !hasEmptyFieldsArray && !hasTabsStructure ? 25 : 0;
         const out = {
           auditedUrl: currentUrl.toString(),
           pdfVersion: mVer[1],
@@ -758,7 +806,10 @@ export async function handleMcpRequest(req, options = {}) {
           hasPdfUaXmp,
           hasLang,
           hasDisplayDocTitle,
-          estimatedRemediationUsd: pdfUaScore === 100 ? 0 : Math.round(pageCount * (isScannedLikely ? 3.0 : 1.5) * 100) / 100,
+          estimatedRemediationUsd:
+            pdfUaScore === 100 && formAddon === 0
+              ? 0
+              : Math.round((pageCount * (isScannedLikely ? 3.0 : 1.5) + formAddon) * 100) / 100,
           inspectorUrl: 'https://secondforeman.com/bidradar/pdf-ua-file-inspector/',
         };
         return {
@@ -819,6 +870,257 @@ export async function handleMcpRequest(req, options = {}) {
           totalBytes: filesFound.reduce((s, f) => s + f.bytes, 0),
           unicodeAlertCount,
           scannerUrl: 'https://secondforeman.com/contextguard/repo-scanner/',
+        };
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }] },
+        };
+      }
+
+      if (toolName === 'ada_inspect_acroform_and_vpat') {
+        let currentUrl = validateSafePublicHttpsUrl(toolArgs.url);
+        const fetchFn = options.fetchImpl || globalThis.fetch;
+        const vpatCtrl = new AbortController();
+        const vpatTimer = setTimeout(() => vpatCtrl.abort(), 6000);
+        let bytes;
+        try {
+          let resp;
+          for (let hop = 0; hop <= 3; hop++) {
+            resp = await fetchFn(currentUrl.toString(), {
+              method: 'GET',
+              redirect: 'manual',
+              headers: {
+                accept: 'application/pdf,*/*;q=0.8',
+                'user-agent': 'SecondForeman-VPAT-AcroForm-Auditor/1.4 (+https://secondforeman.com/bidradar/vpat-acroform-auditor/)',
+              },
+              signal: vpatCtrl.signal,
+            });
+            if (resp.status >= 300 && resp.status < 400) {
+              const loc = resp.headers.get('location');
+              if (!loc || hop === 3) throw new Error('Too many or invalid redirects.');
+              currentUrl = validateSafePublicHttpsUrl(new URL(loc, currentUrl).toString());
+              continue;
+            }
+            break;
+          }
+          if (!resp || !resp.ok) throw new Error(`Upstream PDF returned HTTP ${resp ? resp.status : 'error'}`);
+
+          const maxPdfBytes = 2097152;
+          if (!resp.body || typeof resp.body.getReader !== 'function') {
+            const ab = await resp.arrayBuffer();
+            bytes = new Uint8Array(ab.byteLength > maxPdfBytes ? ab.slice(0, maxPdfBytes) : ab);
+          } else {
+            const reader = resp.body.getReader();
+            const chunks = [];
+            let total = 0;
+            try {
+              while (total < maxPdfBytes) {
+                const { done, value } = await reader.read();
+                if (done || !value) break;
+                const take = value.byteLength > maxPdfBytes - total ? value.subarray(0, maxPdfBytes - total) : value;
+                chunks.push(take);
+                total += take.byteLength;
+                if (total >= maxPdfBytes) {
+                  await reader.cancel().catch(() => {});
+                  break;
+                }
+              }
+            } finally {
+              reader.releaseLock();
+            }
+            bytes = new Uint8Array(total);
+            let off = 0;
+            for (const c of chunks) {
+              bytes.set(c, off);
+              off += c.byteLength;
+            }
+          }
+        } finally {
+          clearTimeout(vpatTimer);
+        }
+
+        let raw = '';
+        for (let i = 0; i < bytes.length; i += 32768) {
+          raw += String.fromCharCode(...bytes.subarray(i, Math.min(bytes.length, i + 32768)));
+        }
+        const mVer = raw.slice(0, 1024).match(/%PDF-(\d\.\d)/);
+        if (!mVer) throw new Error('Target URL did not return a valid %PDF-1.x/2.0 document.');
+        const pdfVersion = mVer[1];
+        const inflated = inflatePdfBufferFlate(bytes, raw);
+        const fullText = inflated ? `${raw}\n${inflated}` : raw;
+
+        const rawSeg = currentUrl.pathname.split('/').filter(Boolean).pop() || 'remote-form.pdf';
+        let fileName = rawSeg;
+        try {
+          fileName = decodeURIComponent(rawSeg);
+        } catch {
+          fileName = rawSeg;
+        }
+        const productName = String(toolArgs.productName || '').trim() || fileName;
+
+        const isEncrypted = /\/Encrypt\b/.test(raw);
+        const hasMarkedTrue = /\/MarkInfo\s*<<[\s\S]{0,180}?\/Marked\s+true\b/.test(fullText) || /\/Marked\s+true\b/.test(fullText);
+        const hasStructTree = /\/StructTreeRoot\b/.test(fullText);
+        const hasPdfUaXmp = /pdfuaid:part(?:\s*=\s*["']1["']|\s*>\s*1\s*<)/i.test(fullText);
+        const hasLang = /\/Lang\s*\(\s*[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})?\s*\)/.test(fullText);
+        const hasDisplayDocTitle = /\/DisplayDocTitle\s+true\b/.test(fullText);
+        const hasFont = /\/Type\s*\/Font\b|\/BaseFont\s*\//.test(fullText);
+        const hasImageXObject = /\/Subtype\s*\/Image\b/.test(fullText);
+        const hasAcroForm = /\/AcroForm\b/.test(fullText);
+        const hasEmptyFieldsArray = /\/Fields\s*\[\s*\]/.test(fullText);
+        const hasTabsStructure = /\/Tabs\s*\/S\b/.test(fullText);
+        const hasBookmarks = /\/Outlines\b/.test(fullText);
+        const hasXfa = /\/XFA\b/.test(fullText);
+        const isScannedLikely = !hasFont && hasImageXObject;
+
+        let pageCount = 0;
+        for (const m of fullText.matchAll(/\/Type\s*\/Pages\b[\s\S]{0,220}?\/Count\s+(\d+)/g)) {
+          const n = Number.parseInt(m[1], 10);
+          if (Number.isFinite(n) && n > pageCount) pageCount = n;
+        }
+        if (!pageCount) {
+          for (const m of fullText.matchAll(/\/Count\s+(\d+)[\s\S]{0,160}?\/Type\s*\/Pages\b/g)) {
+            const n = Number.parseInt(m[1], 10);
+            if (Number.isFinite(n) && n > pageCount) pageCount = n;
+          }
+        }
+        if (!pageCount) pageCount = Math.max(1, (fullText.match(/\/Type\s*\/Page\b(?!s)/g) || []).length);
+
+        const baseScore =
+          (!isEncrypted ? 15 : 10) +
+          (hasMarkedTrue ? 20 : 0) +
+          (hasStructTree ? 20 : 0) +
+          (hasPdfUaXmp ? 15 : 0) +
+          (hasLang ? 10 : 0) +
+          (hasDisplayDocTitle ? 10 : 0) +
+          (!isScannedLikely && hasFont ? 10 : 0);
+
+        const textFieldCount = (fullText.match(/\/FT\s*\/Tx\b/g) || []).length;
+        const buttonFieldCount = (fullText.match(/\/FT\s*\/Btn\b/g) || []).length;
+        const choiceFieldCount = (fullText.match(/\/FT\s*\/Ch\b/g) || []).length;
+        const signatureFieldCount = (fullText.match(/\/FT\s*\/Sig\b/g) || []).length;
+        const explicitTypedCount = textFieldCount + buttonFieldCount + choiceFieldCount + signatureFieldCount;
+        const widgetAnnotCount = (fullText.match(/\/Subtype\s*\/Widget\b/g) || []).length;
+        const totalFieldCount = Math.max(
+          explicitTypedCount,
+          widgetAnnotCount,
+          hasAcroForm && !hasEmptyFieldsArray ? 1 : 0
+        );
+        const hasInteractiveFields = totalFieldCount > 0;
+        const isFormDocument = hasInteractiveFields || hasXfa;
+
+        const tuLiteralMatches = fullText.match(/\/TU\s*\(\s*(?:\\.|[^)\\\s])(?:\\.|[^)\\\r\n]){0,512}\)/g) || [];
+        const tuHexMatches = fullText.match(/\/TU\s*<(?!(?:feff|0020|0009|000a|000d|[ \t\r\n])*>)[0-9a-fA-F \t\r\n]{2,512}>/gi) || [];
+        const tuTooltipCount = tuLiteralMatches.length + tuHexMatches.length;
+        const hasFormStructTag = /\/S\s*\/Form\b/.test(fullText) || /\/StructParent(?:s)?\s+\d+/.test(fullText);
+        const tuCoverageRatio = hasInteractiveFields ? Math.min(1, tuTooltipCount / totalFieldCount) : 0;
+
+        const formReadinessScore = isFormDocument
+          ? Math.min(
+              100,
+              (!hasXfa ? 15 : 0) +
+                (hasInteractiveFields && tuCoverageRatio >= 1 ? 20 : hasInteractiveFields && tuCoverageRatio >= 0.5 ? 10 : 0) +
+                (hasInteractiveFields && hasTabsStructure ? 15 : 0) +
+                (hasInteractiveFields && hasFormStructTag ? 15 : 0) +
+                Math.round(baseScore * 0.35)
+            )
+          : baseScore;
+        const grade = !hasXfa && formReadinessScore === 100 ? 'PASS' : !hasXfa && formReadinessScore >= 70 ? 'PARTIAL' : 'FAIL';
+
+        let estimatedFormRemediationUsd = 0;
+        if (formReadinessScore < 100 || hasXfa) {
+          if (isFormDocument) {
+            let baseFormUsd = 25;
+            if (totalFieldCount > 150) baseFormUsd = 60 + (totalFieldCount - 150) * 0.4;
+            else if (totalFieldCount >= 76) baseFormUsd = 60;
+            else if (totalFieldCount >= 26) baseFormUsd = 40;
+            const extraPagesUsd = Math.max(0, pageCount - 5) * 1.5;
+            const ocrExtraUsd = isScannedLikely ? pageCount * 1.5 : 0;
+            estimatedFormRemediationUsd = Math.max(25, Math.round((baseFormUsd + extraPagesUsd + ocrExtraUsd) * 100) / 100);
+          } else {
+            estimatedFormRemediationUsd = Math.max(25, Math.round(pageCount * (isScannedLikely ? 3.0 : 1.5) * 100) / 100);
+          }
+        }
+
+        const staticAccessible = !isScannedLikely && hasStructTree;
+        const statusLabel = (ok, partial = false) => (ok ? 'Supports' : partial ? 'Partially Supports' : 'Does Not Support');
+        const allCriteria = [
+          { criterion: 'WCAG 1.1.1 Non-text Content (Level A)', standard: 'Section 508 / Title II / HHS 504', conformance: statusLabel(staticAccessible, hasStructTree), remarks: isScannedLikely ? 'Raster scan without embedded text font layer; OCR + /Alt tagging required.' : 'Born-digital text stream inspected; verify /Figure /Alt strings.' },
+          { criterion: 'WCAG 1.3.1 Info and Relationships (Level A)', standard: 'ISO 14289-1 §7.1 / Section 508', conformance: statusLabel(hasMarkedTrue && hasStructTree && (!isFormDocument || (hasInteractiveFields && hasFormStructTag))), remarks: hasStructTree ? '/MarkInfo << /Marked true >> and /StructTreeRoot detected.' : 'Document lacks /StructTreeRoot logical tag hierarchy.' },
+          { criterion: 'WCAG 1.3.2 Meaningful Sequence (Level A)', standard: 'ISO 14289-1 §7.2', conformance: statusLabel(hasStructTree), remarks: hasStructTree ? 'Reading sequence governed by /StructTreeRoot.' : 'Untagged content stream; assistive reading order undefined.' },
+          { criterion: 'WCAG 2.1.1 Keyboard (Level A)', standard: 'Section 508 / HB21-1110', conformance: statusLabel(!hasXfa && !isEncrypted && (isFormDocument ? hasInteractiveFields : staticAccessible)), remarks: hasXfa ? 'Dynamic/legacy /XFA stream blocks standard PDF/UA assistive keyboard navigation.' : !isFormDocument && !staticAccessible ? 'Untagged/scanned static PDF lacks accessible text/tag layer for keyboard assistive navigation.' : 'Standard PDF/AcroForm object model accessible to keyboard navigation.' },
+          { criterion: 'WCAG 2.4.1 Bypass Blocks / Bookmarks (Level A)', standard: 'ISO 14289-1 §7.8', conformance: statusLabel(pageCount < 5 || hasBookmarks, hasStructTree), remarks: hasBookmarks ? '/Outlines document bookmarks present.' : `${pageCount}-page PDF; add /Outlines bookmarks for multi-section navigation.` },
+          { criterion: 'WCAG 2.4.2 Page Titled (Level A)', standard: 'ISO 14289-1 §7.1', conformance: statusLabel(hasDisplayDocTitle), remarks: hasDisplayDocTitle ? '/ViewerPreferences << /DisplayDocTitle true >> enabled.' : 'Missing /DisplayDocTitle true in Catalog ViewerPreferences.' },
+          { criterion: 'WCAG 2.4.3 Focus Order (Level A)', standard: 'ISO 14289-1 §7.18.3', conformance: statusLabel(isFormDocument ? hasInteractiveFields && hasTabsStructure : staticAccessible), remarks: !isFormDocument ? (staticAccessible ? 'Static tagged PDF (0 interactive form widgets).' : 'Untagged static PDF lacks structure tree focus order.') : hasTabsStructure ? 'Page /Tabs /S enforces structure-based focus order.' : 'Missing /Tabs /S on page objects containing form fields.' },
+          { criterion: 'WCAG 2.4.6 Headings and Labels (Level AA)', standard: 'WCAG 2.1/2.2 AA / HHS 504', conformance: statusLabel(isFormDocument ? hasInteractiveFields && tuCoverageRatio >= 1 : staticAccessible && hasMarkedTrue, isFormDocument ? tuCoverageRatio >= 0.5 : hasStructTree), remarks: isFormDocument ? `${tuTooltipCount}/${totalFieldCount} fields define non-empty /TU accessible labels.` : staticAccessible ? 'Static tagged document; verify H1-H6 tag nesting.' : 'Untagged static document lacks heading structure.' },
+          { criterion: 'WCAG 3.1.1 Language of Page (Level A)', standard: 'ISO 14289-1 §7.2', conformance: statusLabel(hasLang), remarks: hasLang ? 'Catalog /Lang natural language identifier present.' : 'Missing Catalog /Lang (e.g. en-US).' },
+          { criterion: 'WCAG 3.3.2 Labels or Instructions (Level A)', standard: 'ISO 14289-1 §7.18.1', conformance: statusLabel(isFormDocument ? hasInteractiveFields && tuCoverageRatio >= 1 : staticAccessible, isFormDocument ? tuCoverageRatio > 0 : false), remarks: isFormDocument ? `${tuTooltipCount} of ${totalFieldCount} interactive widgets expose programmatic /TU instructions.` : 'Not applicable (0 interactive fields).' },
+          { criterion: 'WCAG 4.1.2 Name, Role, Value (Level A)', standard: 'ISO 14289-1 §7.18 / Section 508', conformance: statusLabel(!hasXfa && (isFormDocument ? hasInteractiveFields && hasFormStructTag && tuCoverageRatio >= 1 : staticAccessible && hasMarkedTrue)), remarks: hasXfa ? '/XFA stream fails PDF/UA-1 role/value exposure.' : isFormDocument ? `Typed widgets (Tx:${textFieldCount}, Btn:${buttonFieldCount}, Ch:${choiceFieldCount}, Sig:${signatureFieldCount}) inspected.` : staticAccessible ? 'Static tagged content.' : 'Untagged static content lacks semantic structure roles.' },
+          { criterion: 'Revised Section 508 E205.4 Accessibility Standard', standard: '36 CFR Part 1194 / PDF/UA-1', conformance: statusLabel(hasPdfUaXmp && formReadinessScore === 100, !hasXfa && formReadinessScore >= 65), remarks: hasPdfUaXmp ? 'XMP pdfuaid:part=1 declared.' : 'Missing XMP pdfuaid:part=1 metadata stream.' },
+          { criterion: 'HHS Section 504 (45 CFR Part 84 / 91 FR 25496)', standard: 'May 11, 2027 Healthcare Mandate', conformance: statusLabel(!hasXfa && formReadinessScore === 100, !hasXfa && formReadinessScore >= 65), remarks: 'Covers patient intake, consent, financial assistance, and Medicaid/Medicare PDF forms.' },
+          { criterion: 'DOJ ADA Title II (28 CFR Part 35) & CO HB21-1110', standard: 'State & Local Electronic Docs', conformance: statusLabel(!hasXfa && formReadinessScore === 100, !hasXfa && formReadinessScore >= 65), remarks: `Automated structural readiness ${formReadinessScore}/100; est. Second Foreman remediation $${estimatedFormRemediationUsd}.` },
+        ];
+
+        const headerBlock = [
+          `# ITI VPAT 2.5 — Automated Technical Self-Assessment Draft`,
+          `- **Document / Product Evaluated:** ${productName} (${fileName}, ${pageCount} page(s))`,
+          `- **Applicable Standards:** Revised Section 508 (36 CFR 1194), WCAG 2.1/2.2 Level AA, ISO 14289-1 (PDF/UA-1), HHS Section 504 (91 FR 25496), DOJ ADA Title II (28 CFR Part 35), Colorado HB21-1110`,
+          `- **Automated Form & PDF/UA-1 Readiness Score:** ${formReadinessScore}/100 (${grade}) | Interactive Fields: ${totalFieldCount} (/TU Tooltips: ${tuTooltipCount}, /XFA: ${hasXfa ? 'YES - BARRED' : 'No'})`,
+          `- **Scope & Honesty Disclosure:** Generated automatically by Second Foreman LLC's binary/FlateDecode PDF inspector. This document is an automated structural self-assessment draft for engineering triage and procurement intake; it is not a human screen-reader audit or third-party signed certification.`,
+          ``,
+          `| Criterion | Regulatory Mapping | Automated Conformance | Technical Observations |`,
+          `| :--- | :--- | :--- | :--- |`,
+        ];
+        const fmtRows = (rows) => rows.map((r) => `| ${r.criterion} | ${r.standard} | **${r.conformance}** | ${r.remarks} |`);
+        const previewVpatMarkdown = [
+          ...headerBlock,
+          ...fmtRows(allCriteria.slice(0, 4)),
+          `| ... *(10 additional Section 508 / ISO 14289-1 / HHS 504 / HB21-1110 criteria)* | *Pro Unlock* | *Locked on Free Preview* | *Unlock full 14-criterion VPAT 2.5 .md & .csv download with Second Foreman Pro ($29/mo or $149/yr).* |`,
+        ].join('\n');
+        const fullVpatMarkdown = isPro ? [...headerBlock, ...fmtRows(allCriteria)].join('\n') : null;
+        const fullVpatCsv = isPro
+          ? [
+              'criterion,regulatory_mapping,automated_conformance,technical_observations',
+              ...allCriteria.map(
+                (r) =>
+                  `"${r.criterion.replace(/"/g, '""')}","${r.standard.replace(/"/g, '""')}","${r.conformance}","${r.remarks.replace(/"/g, '""')}"`
+              ),
+            ].join('\n')
+          : null;
+
+        const out = {
+          auditedUrl: currentUrl.toString(),
+          fileName,
+          productName,
+          isPro,
+          pdfVersion,
+          byteLength: bytes.length,
+          pageCount,
+          pdfUaScore: baseScore,
+          formReadinessScore,
+          grade,
+          hasAcroForm,
+          hasXfa,
+          textFieldCount,
+          buttonFieldCount,
+          choiceFieldCount,
+          signatureFieldCount,
+          totalFieldCount,
+          tuTooltipCount,
+          hasTabsStructure,
+          hasFormStructTag,
+          isScannedLikely,
+          estimatedFormRemediationUsd,
+          vpatPreviewCriteria: allCriteria.slice(0, 4),
+          vpatCriteria: isPro ? allCriteria : allCriteria.slice(0, 4),
+          previewVpatMarkdown,
+          fullVpatMarkdown,
+          fullVpatCsv,
+          auditorUrl: 'https://secondforeman.com/bidradar/vpat-acroform-auditor/',
+          freePage1ProofUrl: 'https://secondforeman.com/pdf-remediation/',
+          proMonthlyCheckoutUrl: 'https://buy.stripe.com/bJeaEWbzU1Cd3Lt3wsfUQ05',
+          proAnnualCheckoutUrl: 'https://buy.stripe.com/8x214meM6cgRchZ1okfUQ06',
         };
         return {
           jsonrpc: '2.0',
@@ -947,7 +1249,7 @@ async function runCli() {
     return;
   }
 
-  console.log(`ContextGuard v1.0.0 — AI-Coding Token-Burn Auditor & MCP Server (Second Foreman LLC)
+  console.log(`ContextGuard v1.4.0 — AI-Coding Token-Burn Auditor & MCP Server (Second Foreman LLC)
 
 Usage:
   npx github:oneandroid-max/contextguard-mcp audit [dir] [--max-boot-tokens 6000] [--json]
@@ -959,6 +1261,7 @@ Usage:
 Live Web Workbench, Chrome Extension & Pro Suite:
   https://secondforeman.com/contextguard/
   https://secondforeman.com/bidradar/
+  https://secondforeman.com/bidradar/vpat-acroform-auditor/
   https://secondforeman.com/signalclip/`);
 }
 

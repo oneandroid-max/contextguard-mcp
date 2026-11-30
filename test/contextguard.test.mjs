@@ -40,13 +40,13 @@ test('compileSlimArtifacts builds <5 KB START.md and compressWebDocument strips 
   assert.ok(!clip.markdown.includes('const x ='));
 });
 
-test('MCP JSON-RPC handler v1.3.0 answers initialize, tools/list (10 annotated tools), ADA/EPA/GovCon/PDF-UA/Repo tools, and SSRF guards', async () => {
+test('MCP JSON-RPC handler v1.4.0 answers initialize, tools/list (11 annotated tools), ADA/EPA/GovCon/PDF-UA/AcroForm-VPAT/Repo tools, and SSRF guards', async () => {
   const initRes = await handleMcpRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
   assert.equal(initRes.result.serverInfo.name, 'contextguard-mcp');
-  assert.equal(initRes.result.serverInfo.version, '1.3.0');
+  assert.equal(initRes.result.serverInfo.version, '1.4.0');
 
   const listRes = await handleMcpRequest({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
-  assert.equal(listRes.result.tools.length, 10);
+  assert.equal(listRes.result.tools.length, 11);
   for (const t of listRes.result.tools) {
     assert.equal(t.annotations?.readOnlyHint, true);
     assert.equal(t.annotations?.destructiveHint, false);
@@ -161,6 +161,88 @@ test('MCP JSON-RPC handler v1.3.0 answers initialize, tools/list (10 annotated t
   assert.equal(repoJson.repo, 'acme/demo');
   assert.equal(repoJson.filesFound.length, 2);
   assert.equal(repoJson.unicodeAlertCount, 1);
+
+  // Tool #11: ada_inspect_acroform_and_vpat (SSRF guard, XFA/30-field $43 pricing, static scan FAIL, empty /Fields [], blank /TU, linear FlateDecode)
+  const ssrfVpatRes = await handleMcpRequest({
+    jsonrpc: '2.0',
+    id: 110,
+    method: 'tools/call',
+    params: { name: 'ada_inspect_acroform_and_vpat', arguments: { url: 'http://169.254.169.254/latest/meta-data/' } },
+  });
+  assert.equal(ssrfVpatRes.error.code, -32602);
+
+  const fieldObjs = Array.from({ length: 30 }, (_, i) => `${20 + i} 0 obj << /FT /Tx /T (Field_${i}) /TU () >> endobj`).join('\n');
+  const xfaPdf = [
+    '%PDF-1.6',
+    '1 0 obj << /Type /Catalog /Pages 2 0 R /AcroForm << /XFA 99 0 R /Fields [20 0 R] >> >> endobj',
+    '2 0 obj << /Type /Pages /Count 7 >> endobj',
+    '5 0 obj << /Type /Font /Subtype /TrueType /BaseFont /Helvetica >> endobj',
+    fieldObjs,
+    '%%EOF',
+  ].join('\n');
+  const vpatXfaRes = await handleMcpRequest(
+    { jsonrpc: '2.0', id: 111, method: 'tools/call', params: { name: 'ada_inspect_acroform_and_vpat', arguments: { url: 'https://hospital.example.org/forms/intake.pdf', productName: 'Intake Form' } } },
+    { fetchImpl: async () => new Response(xfaPdf, { status: 200, headers: { 'content-type': 'application/pdf' } }) }
+  );
+  const vpatXfaJson = JSON.parse(vpatXfaRes.result.content[0].text);
+  assert.equal(vpatXfaJson.hasXfa, true);
+  assert.equal(vpatXfaJson.totalFieldCount, 30);
+  assert.equal(vpatXfaJson.tuTooltipCount, 0);
+  assert.equal(vpatXfaJson.estimatedFormRemediationUsd, 43);
+  assert.equal(vpatXfaJson.fullVpatMarkdown, null);
+  assert.equal(vpatXfaJson.vpatPreviewCriteria.length, 4);
+
+  const staticScanPdf = '%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Count 4 >> endobj\n3 0 obj << /Subtype /Image >> endobj\n%%EOF';
+  const vpatScanRes = await handleMcpRequest(
+    { jsonrpc: '2.0', id: 112, method: 'tools/call', params: { name: 'ada_inspect_acroform_and_vpat', arguments: { url: 'https://hospital.example.org/forms/scan.pdf' } } },
+    { fetchImpl: async () => new Response(staticScanPdf, { status: 200 }), isProOverride: true }
+  );
+  const vpatScanJson = JSON.parse(vpatScanRes.result.content[0].text);
+  assert.ok(vpatScanJson.formReadinessScore < 65);
+  assert.equal(vpatScanJson.grade, 'FAIL');
+  assert.equal(vpatScanJson.vpatCriteria.length, 14);
+  const scanMap = Object.fromEntries(vpatScanJson.vpatCriteria.map((c) => [c.criterion, c.conformance]));
+  assert.equal(scanMap['WCAG 2.1.1 Keyboard (Level A)'], 'Does Not Support');
+  assert.equal(scanMap['WCAG 4.1.2 Name, Role, Value (Level A)'], 'Does Not Support');
+
+  const emptyFieldsStatic = '%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R /MarkInfo << /Marked true >> /StructTreeRoot 3 0 R /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> /AcroForm << /Fields [ ] >> >> endobj\n2 0 obj << /Type /Pages /Count 2 >> endobj\n5 0 obj << /Type /Font /BaseFont /Arial >> endobj\n<pdfuaid:part>1</pdfuaid:part>\n%%EOF';
+  const vpatEmptyRes = await handleMcpRequest(
+    { jsonrpc: '2.0', id: 113, method: 'tools/call', params: { name: 'ada_inspect_acroform_and_vpat', arguments: { url: 'https://agency.example.gov/static.pdf' } } },
+    { fetchImpl: async () => new Response(emptyFieldsStatic, { status: 200 }), isProOverride: true }
+  );
+  const vpatEmptyJson = JSON.parse(vpatEmptyRes.result.content[0].text);
+  assert.equal(vpatEmptyJson.totalFieldCount, 0);
+  assert.equal(vpatEmptyJson.formReadinessScore, 100);
+  assert.equal(vpatEmptyJson.estimatedFormRemediationUsd, 0);
+
+  // Real zlib /FlateDecode stream inflation + nested /DecodeParms dictionary
+  const zlibMod = await import('node:zlib');
+  const compressedObj = zlibMod.default.deflateSync(
+    Buffer.from('10 0 obj << /FT /Tx /T (CompressedField) /TU (Accessible Flate Tooltip) /StructParent 1 >> endobj\n20 0 obj << /S /Form /K 10 >> endobj', 'latin1')
+  );
+  const headerPart = Buffer.from(
+    '%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R /MarkInfo << /Marked true >> /StructTreeRoot 3 0 R /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> /AcroForm << /Fields [10 0 R] >> >> endobj\n2 0 obj << /Type /Pages /Count 1 /Tabs /S >> endobj\n5 0 obj << /Type /Font /BaseFont /Arial >> endobj\n<pdfuaid:part>1</pdfuaid:part>\n6 0 obj << /Filter /FlateDecode /DecodeParms << /Columns 1 >> >> stream\n',
+    'latin1'
+  );
+  const flatePdfBytes = Buffer.concat([headerPart, compressedObj, Buffer.from('\nendstream\nendobj\n%%EOF', 'latin1')]);
+  const flateRes = await handleMcpRequest(
+    { jsonrpc: '2.0', id: 114, method: 'tools/call', params: { name: 'ada_inspect_acroform_and_vpat', arguments: { url: 'https://agency.example.gov/flate-form.pdf' } } },
+    { fetchImpl: async () => new Response(flatePdfBytes, { status: 200 }), isProOverride: true }
+  );
+  const flateJson = JSON.parse(flateRes.result.content[0].text);
+  assert.equal(flateJson.totalFieldCount, 1);
+  assert.equal(flateJson.tuTooltipCount, 1);
+  assert.equal(flateJson.formReadinessScore, 100);
+
+  // Adversarial unclosed /TU (a\\\\... backslash sequence at EOF must NOT backtrack exponentially (< 30ms)
+  const redosPdf = '%PDF-1.7\n1 0 obj << /Type /Pages /Count 1 >> endobj\n10 0 obj << /FT /Tx /TU (a' + '\\'.repeat(38) + '\n%%EOF';
+  const tStart = performance.now();
+  await handleMcpRequest(
+    { jsonrpc: '2.0', id: 115, method: 'tools/call', params: { name: 'ada_inspect_acroform_and_vpat', arguments: { url: 'https://agency.example.gov/redos.pdf' } } },
+    { fetchImpl: async () => new Response(redosPdf, { status: 200 }) }
+  );
+  const redosElapsed = performance.now() - tStart;
+  assert.ok(redosElapsed < 30, `Expected non-backtracking /TU scan < 30ms on 38 unclosed backslashes, took ${redosElapsed.toFixed(1)}ms`);
 });
 
 test('Ed25519 license verifier rejects malformed tokens cleanly', async () => {

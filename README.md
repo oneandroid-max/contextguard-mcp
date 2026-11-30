@@ -72,7 +72,7 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 }
 ```
 
-### Exposed MCP Tools (`v1.3.0` — `10` Read-Only & Annotated Tools)
+### Exposed MCP Tools (`v1.4.0` — `11` Read-Only & Annotated Tools)
 
 | Tool | What It Does |
 | --- | --- |
@@ -84,14 +84,16 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 | `ada_estimate_pdf_ua_remediation` | Estimates DOJ `28 CFR Part 35` ADA Title II `PDF/UA-1` & `WCAG 2.1 AA` remediation cost and `$15k` Federal GPC / `$25k` State P-Card eligibility. |
 | `ada_audit_public_webpage` | SSRF-hardened read-only `WCAG 2.2 AA` & linked-PDF quick audit on any public `https://` webpage (`lang`, `title`, `h1`, `img[alt]`, `iframe[title]`, `.pdf` count). |
 | `ada_inspect_public_pdf_ua` | SSRF-hardened ISO 14289-1 (`PDF/UA-1`) & WCAG 2.1 AA binary PDF inspector checking `/MarkInfo`, `/StructTreeRoot`, `pdfuaid:part=1` XMP, `/Lang`, `/DisplayDocTitle`, raster scan OCR flags, and `$1.50/$3.00` remediation cost. |
+| `ada_inspect_acroform_and_vpat` | SSRF-hardened fillable PDF `/AcroForm` (`/TU` accessible tooltips, `/Tabs /S` order, `/XFA` lockout) auditor and `14`-criterion **ITI VPAT 2.5 Automated Technical Self-Assessment Draft** generator (Section 508, HHS Section 504 `91 FR 25496`, DOJ Title II, Colorado `HB21-1110`). |
 | `epa608_calculate_leak_rate` | Computes `2026` EPA Section 608 & AIM Act `40 CFR § 84.106` (`>= 15 lb` HFC/A2L `GWP > 53`) annualizing & rolling 12-month refrigerant leak rates. |
 | `govcon_calculate_gpc_unison_margin` | Calculates Unison Marketplace (`<= 3.93%` GSA GS-35F-131GA fee) & Federal `$15,000` GPC (`FAR 13.2` + Stripe `2.9% + $0.30`) net profit, FOB Destination margin, and floor-safe seller bid. |
 
 ---
 
-## Browser Workbench, 7 Free Interactive Calculators/Scanners, Chrome MV3 & Pro Suite
+## Browser Workbench, 8 Free Interactive Calculators/Scanners, Chrome MV3 & Pro Suite
 
 - **Interactive Browser Workbench & Chrome Extension Download (`ID: chdlakehgngdamohjclpefafedagegom`):** [https://secondforeman.com/contextguard/](https://secondforeman.com/contextguard/)
+- **Zero-Upload Fillable PDF AcroForm, XFA Lockout & VPAT 2.5 Readiness Auditor:** [https://secondforeman.com/bidradar/vpat-acroform-auditor/](https://secondforeman.com/bidradar/vpat-acroform-auditor/)
 - **Zero-Upload Browser & Remote ISO 14289-1 (`PDF/UA-1`) File Inspector:** [https://secondforeman.com/bidradar/pdf-ua-file-inspector/](https://secondforeman.com/bidradar/pdf-ua-file-inspector/)
 - **Live GitHub `owner/repo` Token-Burn & Prompt-Injection Scanner:** [https://secondforeman.com/contextguard/repo-scanner/](https://secondforeman.com/contextguard/repo-scanner/)
 - **Live ADA Title II Website & Linked-PDF Exposure Scanner:** [https://secondforeman.com/bidradar/ada-website-pdf-scanner/](https://secondforeman.com/bidradar/ada-website-pdf-scanner/)
@@ -105,7 +107,7 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 - **SignalClip — B2B Directory, Table, Bulk PDF & Buyer-Signal Extractor (Chrome MV3):** [https://secondforeman.com/signalclip/](https://secondforeman.com/signalclip/)
 - **ADA Title II & ISO 14289-1 (`PDF/UA-1`) GitHub Action:** [oneandroid-max/pdf-ua-audit-action](https://github.com/oneandroid-max/pdf-ua-audit-action)
 
-Set `SECOND_FOREMAN_PRO_KEY="SC1...."` in your shell or `.mcp.json` `env` block to unlock unlimited multi-file JSONL transcript forensics, Pro `.mcp.json`/CI workflow generation, `500`-PDF folder batch CSV exports, compiled `<5 KB START.md` repo downloads, Unison Bid CSV exports, and unredacted [BidRadar](https://secondforeman.com/bidradar/) direct buyer emails (`$29/mo` or `$149/yr` instant Stripe checkout at [secondforeman.com/contextguard/#pricing](https://secondforeman.com/contextguard/#pricing)).
+Set `SECOND_FOREMAN_PRO_KEY="SC1...."` in your shell or `.mcp.json` `env` block to unlock unlimited multi-file JSONL transcript forensics, Pro `.mcp.json`/CI workflow generation, full 14-criterion VPAT 2.5 `.md`/`.csv` exports, `500`-PDF folder batch CSV exports, compiled `<5 KB START.md` repo downloads, Unison Bid CSV exports, and unredacted [BidRadar](https://secondforeman.com/bidradar/) direct buyer emails (`$29/mo` or `$149/yr` instant Stripe checkout at [secondforeman.com/contextguard/#pricing](https://secondforeman.com/contextguard/#pricing)).
 
 ---
 
