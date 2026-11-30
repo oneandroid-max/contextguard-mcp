@@ -72,7 +72,7 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 }
 ```
 
-### Exposed MCP Tools
+### Exposed MCP Tools (`v1.1.0` — All Read-Only & Annotated)
 
 | Tool | What It Does |
 | --- | --- |
@@ -80,13 +80,18 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 | `contextguard_slim_boot_card` | Generates a `<5 KB` `START.md` boot card and `.claudeignore` cutting startup reads by 60%–85%. |
 | `contextguard_compress_web_doc` | Strips scripts, styles, SVGs, nav boilerplate, and duplicate stack traces into a budgeted Markdown prompt. |
 | `bidradar_search_public_bids` | Searches live written/async public-sector RFPs, sub-threshold P-Card quotes, and ADA Title II PDF/web opportunities via [BidRadar](https://secondforeman.com/bidradar/). |
+| `ada_estimate_pdf_ua_remediation` | Estimates DOJ `28 CFR Part 35` ADA Title II `PDF/UA-1` & `WCAG 2.1 AA` remediation cost and `$15k` Federal GPC / `$25k` State P-Card eligibility. |
+| `ada_audit_public_webpage` | SSRF-hardened read-only `WCAG 2.2 AA` & linked-PDF quick audit on any public `https://` webpage (`lang`, `title`, `h1`, `img[alt]`, `iframe[title]`, `.pdf` count). |
+| `epa608_calculate_leak_rate` | Computes `2026` EPA Section 608 & AIM Act `40 CFR § 84.106` (`>= 15 lb` HFC/A2L `GWP > 53`) annualizing & rolling 12-month refrigerant leak rates. |
 
 ---
 
-## Browser Workbench, Chrome MV3 Side Panel & Pro Suite
+## Browser Workbench, Free Interactive Calculators, Chrome MV3 & Pro Suite
 
 - **Interactive Browser Workbench & Chrome Extension Download (`ID: chdlakehgngdamohjclpefafedagegom`):** [https://secondforeman.com/contextguard/](https://secondforeman.com/contextguard/)
 - **Free AI-Coding Compaction & Prompt-Cache Cost Calculator:** [https://secondforeman.com/contextguard/token-burn-calculator/](https://secondforeman.com/contextguard/token-burn-calculator/)
+- **Free ADA Title II PDF/UA-1 & WCAG 2.1 AA Budget Estimator:** [https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/](https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/)
+- **Free 2026 EPA Section 608 & AIM Act A2L Leak-Rate Calculator:** [https://secondforeman.com/epa-608-practice-test/leak-rate-calculator/](https://secondforeman.com/epa-608-practice-test/leak-rate-calculator/)
 - **15-Second Faceless Walkthrough (YouTube Short):** [https://www.youtube.com/shorts/GBZdfj1uS-U](https://www.youtube.com/shorts/GBZdfj1uS-U)
 - **Stripe-Verified Publisher Profile (`TrustMRR`):** [https://trustmrr.com/startup/second-foreman-llc](https://trustmrr.com/startup/second-foreman-llc)
 - **BidRadar — Self-Serve B2B Public-Bid, RFQ & ADA Compliance Lead Alerts:** [https://secondforeman.com/bidradar/](https://secondforeman.com/bidradar/)

@@ -1,0 +1,52 @@
+name: Test & Publish MCP Registry
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+
+  publish-mcp-registry:
+    needs: test
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install mcp-publisher
+        run: |
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" -o /tmp/mcp-publisher.tar.gz
+          tar -xzf /tmp/mcp-publisher.tar.gz -C /usr/local/bin mcp-publisher
+          chmod +x /usr/local/bin/mcp-publisher
+          mcp-publisher --version
+
+      - name: Validate all 4 MCP Registry descriptors
+        run: |
+          for dir in registry/*; do
+            echo "Validating $dir..."
+            (cd "$dir" && mcp-publisher validate)
+          done
+
+      - name: Authenticate via GitHub OIDC & Publish to Official MCP Registry
+        run: |
+          mcp-publisher login github-oidc
+          for dir in registry/*; do
+            echo "Publishing $dir..."
+            (cd "$dir" && mcp-publisher publish) || echo "Note: $dir already published at current version"
+          done

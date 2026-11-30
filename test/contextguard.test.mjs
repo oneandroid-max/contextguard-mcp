@@ -40,12 +40,18 @@ test('compileSlimArtifacts builds <5 KB START.md and compressWebDocument strips 
   assert.ok(!clip.markdown.includes('const x ='));
 });
 
-test('MCP JSON-RPC handler answers initialize, tools/list, and contextguard_audit_workspace', async () => {
+test('MCP JSON-RPC handler v1.1.0 answers initialize, tools/list (7 annotated tools), ADA/EPA calculators, and SSRF-hardened WCAG webpage audit', async () => {
   const initRes = await handleMcpRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
   assert.equal(initRes.result.serverInfo.name, 'contextguard-mcp');
+  assert.equal(initRes.result.serverInfo.version, '1.1.0');
 
   const listRes = await handleMcpRequest({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
-  assert.equal(listRes.result.tools.length, 4);
+  assert.equal(listRes.result.tools.length, 7);
+  for (const t of listRes.result.tools) {
+    assert.equal(t.annotations?.readOnlyHint, true);
+    assert.equal(t.annotations?.destructiveHint, false);
+    assert.equal(t.annotations?.idempotentHint, true);
+  }
 
   const callRes = await handleMcpRequest({
     jsonrpc: '2.0',
@@ -54,6 +60,46 @@ test('MCP JSON-RPC handler answers initialize, tools/list, and contextguard_audi
     params: { name: 'contextguard_compress_web_doc', arguments: { html_or_text: '<h1>Hello</h1><script>bad()</script>', budget_tokens: 800 } },
   });
   assert.ok(callRes.result.content[0].text.includes('# Hello'));
+
+  const adaRes = await handleMcpRequest({
+    jsonrpc: '2.0',
+    id: 4,
+    method: 'tools/call',
+    params: { name: 'ada_estimate_pdf_ua_remediation', arguments: { pdfCount: 50, avgPagesPerPdf: 4 } },
+  });
+  const adaJson = JSON.parse(adaRes.result.content[0].text);
+  assert.equal(adaJson.totalPages, 200);
+  assert.equal(adaJson.fitsFederalGpc15k, true);
+
+  const epaRes = await handleMcpRequest({
+    jsonrpc: '2.0',
+    id: 5,
+    method: 'tools/call',
+    params: { name: 'epa608_calculate_leak_rate', arguments: { category: 'comfort_cooling', refrigerant: 'R-454B', chargeLbs: 20, addedNowLbs: 4, daysSinceLastAdd: 182.5 } },
+  });
+  const epaJson = JSON.parse(epaRes.result.content[0].text);
+  assert.equal(epaJson.exceedsAnnualizing, true);
+
+  const ssrfRes = await handleMcpRequest({
+    jsonrpc: '2.0',
+    id: 6,
+    method: 'tools/call',
+    params: { name: 'ada_audit_public_webpage', arguments: { url: 'https://127.0.0.1.nip.io/admin' } },
+  });
+  assert.equal(ssrfRes.error.code, -32602);
+
+  const mockFetch = async () =>
+    new Response('<html><body><h1>Portal</h1><img src="/a.png"><a href="/doc.pdf">PDF</a></body></html>', {
+      status: 200,
+      headers: { 'content-type': 'text/html' },
+    });
+  const wcagRes = await handleMcpRequest(
+    { jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'ada_audit_public_webpage', arguments: { url: 'https://agency.example.gov/' } } },
+    { fetchImpl: mockFetch }
+  );
+  const wcagJson = JSON.parse(wcagRes.result.content[0].text);
+  assert.equal(wcagJson.imagesMissingAlt, 1);
+  assert.equal(wcagJson.linkedPdfCount, 1);
 });
 
 test('Ed25519 license verifier rejects malformed tokens cleanly', async () => {

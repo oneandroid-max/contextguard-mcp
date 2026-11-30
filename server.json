@@ -1,27 +1,18 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "com.secondforeman/contextguard",
-  "title": "ContextGuard \u2014 AI Coding Token & Compaction Auditor",
-  "description": "Audit startup token burn, compile <5KB START.md boot cards, and cut context-compaction loops.",
+  "name": "io.github.oneandroid-max/contextguard-compaction",
+  "title": "ContextGuard — AI Token-Burn & Compaction Loop Auditor",
+  "description": "Audit AGENTS.md & .cursorrules token burn, compile <5KB START.md cards, and stop compaction loops.",
+  "websiteUrl": "https://secondforeman.com/contextguard/",
   "repository": {
     "url": "https://github.com/oneandroid-max/contextguard-mcp",
     "source": "github"
   },
-  "version": "1.0.1",
+  "version": "1.1.0",
   "remotes": [
     {
       "type": "streamable-http",
       "url": "https://secondforeman.com/api/mcp"
-    }
-  ],
-  "websiteUrl": "https://secondforeman.com/contextguard/",
-  "icons": [
-    {
-      "src": "https://secondforeman.com/assets/favicon.svg",
-      "mimeType": "image/svg+xml",
-      "sizes": [
-        "any"
-      ]
     }
   ]
 }

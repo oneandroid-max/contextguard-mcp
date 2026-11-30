@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.oneandroid-max/epa608-a2l-hvac",
+  "title": "608Pass — 2026 EPA Section 608 & A2L Leak-Rate Calculator",
+  "description": "Compute 2026 AIM Act 40 CFR 84.106 15-lb HFC/A2L leak rates and look up EPA 608 vacuum tables.",
+  "websiteUrl": "https://secondforeman.com/epa-608-practice-test/",
+  "repository": {
+    "url": "https://github.com/oneandroid-max/contextguard-mcp",
+    "source": "github"
+  },
+  "version": "1.1.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://secondforeman.com/api/mcp"
+    }
+  ]
+}
