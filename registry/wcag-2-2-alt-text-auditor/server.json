@@ -3,12 +3,12 @@
   "name": "io.github.oneandroid-max/wcag-2-2-alt-text-auditor",
   "title": "WCAG 2.2 AA, Missing Alt-Text & Linked-PDF Auditor",
   "description": "Scan live websites for WCAG 2.2 AA gaps, missing image alt text, untitled iframes & PDFs.",
-  "websiteUrl": "https://secondforeman.com/bidradar/ada-website-pdf-scanner/",
+  "websiteUrl": "https://secondforeman.com/bidradar/ada-website-pdf-scanner/?ref=mcp-registry",
   "repository": {
     "url": "https://github.com/oneandroid-max/contextguard-mcp",
     "source": "github"
   },
-  "version": "1.7.0",
+  "version": "1.8.0",
   "remotes": [
     {
       "type": "streamable-http",

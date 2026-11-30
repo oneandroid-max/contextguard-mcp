@@ -3,12 +3,12 @@
   "name": "io.github.oneandroid-max/refrigerant-leak-rate-r454b",
   "title": "2026 EPA 608 & AIM Act R-454B Refrigerant Leak Calculator",
   "description": "Calculate 2026 EPA 608 & AIM Act 40 CFR 84.106 15-lb HFC/A2L R-454B & R-32 refrigerant leaks.",
-  "websiteUrl": "https://secondforeman.com/epa-608-practice-test/leak-rate-calculator/",
+  "websiteUrl": "https://secondforeman.com/epa-608-practice-test/leak-rate-calculator/?ref=mcp-registry",
   "repository": {
     "url": "https://github.com/oneandroid-max/contextguard-mcp",
     "source": "github"
   },
-  "version": "1.7.0",
+  "version": "1.8.0",
   "remotes": [
     {
       "type": "streamable-http",

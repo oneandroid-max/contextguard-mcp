@@ -3,12 +3,12 @@
   "name": "io.github.oneandroid-max/windsurfrules-copilot-instructions",
   "title": "Windsurfrules, Clinerules & Copilot-Instructions Slimmer",
   "description": "Scan .windsurfrules, .clinerules & copilot-instructions.md for token burn and hidden Unicode.",
-  "websiteUrl": "https://secondforeman.com/contextguard/repo-scanner/",
+  "websiteUrl": "https://secondforeman.com/contextguard/repo-scanner/?ref=mcp-registry",
   "repository": {
     "url": "https://github.com/oneandroid-max/contextguard-mcp",
     "source": "github"
   },
-  "version": "1.7.0",
+  "version": "1.8.0",
   "remotes": [
     {
       "type": "streamable-http",

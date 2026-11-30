@@ -3,12 +3,12 @@
   "name": "io.github.oneandroid-max/claude-md-start-slimmer",
   "title": "CLAUDE.md, AGENTS.md & GitHub Repo Token-Burn Scanner",
   "description": "Scan CLAUDE.md, AGENTS.md & GitHub repos for startup token burn and compile <5KB START.md.",
-  "websiteUrl": "https://secondforeman.com/contextguard/repo-scanner/",
+  "websiteUrl": "https://secondforeman.com/contextguard/repo-scanner/?ref=mcp-registry",
   "repository": {
     "url": "https://github.com/oneandroid-max/contextguard-mcp",
     "source": "github"
   },
-  "version": "1.7.0",
+  "version": "1.8.0",
   "remotes": [
     {
       "type": "streamable-http",

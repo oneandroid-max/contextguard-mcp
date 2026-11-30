@@ -3,12 +3,12 @@
   "name": "io.github.oneandroid-max/contextguard-compaction",
   "title": "ContextGuard \u2014 AI Token-Burn & Compaction Loop Auditor",
   "description": "Audit AGENTS.md & .cursorrules token burn, compile <5KB START.md cards, and stop compaction loops.",
-  "websiteUrl": "https://secondforeman.com/contextguard/",
+  "websiteUrl": "https://secondforeman.com/contextguard/?ref=mcp-registry",
   "repository": {
     "url": "https://github.com/oneandroid-max/contextguard-mcp",
     "source": "github"
   },
-  "version": "1.7.0",
+  "version": "1.8.0",
   "remotes": [
     {
       "type": "streamable-http",

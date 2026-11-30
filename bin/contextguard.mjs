@@ -806,6 +806,414 @@ function calculateEpa608LeakRate(args = {}) {
   };
 }
 
+function calculateA2lRoomChargeLimit(args = {}, { isPro = false } = {}) {
+  const a2lSpecs = {
+    'R-454B': {
+      label: 'R-454B (68.9% R-32 / 31.1% R-1234yf · Class A2L · GWP 466)',
+      lflKgM3: 0.296,
+      lflLb1000Ft3: 18.5,
+      rclLb1000Ft3: 3.1,
+      gwp: 466,
+    },
+    'R-32': {
+      label: 'R-32 (Single-Component HFC · Class A2L · GWP 675)',
+      lflKgM3: 0.307,
+      lflLb1000Ft3: 19.2,
+      rclLb1000Ft3: 4.8,
+      gwp: 675,
+    },
+    'R-454A': {
+      label: 'R-454A (35% R-32 / 65% R-1234yf · Class A2L · GWP 239)',
+      lflKgM3: 0.279,
+      lflLb1000Ft3: 17.4,
+      rclLb1000Ft3: 2.8,
+      gwp: 239,
+    },
+    'R-454C': {
+      label: 'R-454C (21.5% R-32 / 78.5% R-1234yf · Class A2L · GWP 148)',
+      lflKgM3: 0.291,
+      lflLb1000Ft3: 18.2,
+      rclLb1000Ft3: 2.9,
+      gwp: 148,
+    },
+    'R-1234yf': {
+      label: 'R-1234yf (HFO · Class A2L · GWP < 1)',
+      lflKgM3: 0.289,
+      lflLb1000Ft3: 18.0,
+      rclLb1000Ft3: 2.9,
+      gwp: 1,
+    },
+    'R-1234ze(E)': {
+      label: 'R-1234ze(E) (Chiller HFO · Class A2L · GWP < 1)',
+      lflKgM3: 0.303,
+      lflLb1000Ft3: 18.9,
+      rclLb1000Ft3: 3.8,
+      gwp: 1,
+    },
+  };
+
+  if (typeof args.refrigerant !== 'string' || !Object.hasOwn(a2lSpecs, args.refrigerant)) {
+    throw new Error(`Invalid params: "refrigerant" is required and must be one of ${Object.keys(a2lSpecs).join(', ')}.`);
+  }
+  if (args.systemType !== undefined && (typeof args.systemType !== 'string' || !['ducted', 'non_ducted'].includes(args.systemType))) {
+    throw new Error('Invalid params: "systemType" must be "ducted" or "non_ducted".');
+  }
+  const releaseHeightMap = { floor: 0.6, window: 1.0, wall: 1.8, ceiling: 2.2 };
+  if (args.releaseHeightPreset !== undefined && (typeof args.releaseHeightPreset !== 'string' || !Object.hasOwn(releaseHeightMap, args.releaseHeightPreset))) {
+    throw new Error('Invalid params: "releaseHeightPreset" must be one of floor, window, wall, ceiling.');
+  }
+  if (args.projectOrSiteName !== undefined && typeof args.projectOrSiteName !== 'string') {
+    throw new Error('Invalid params: "projectOrSiteName" must be a string.');
+  }
+  if (args.proKey !== undefined && typeof args.proKey !== 'string') {
+    throw new Error('Invalid params: "proKey" must be a string.');
+  }
+  for (const posKey of ['factoryChargeLb', 'conditionedAreaFt2', 'smallestZoneAreaFt2']) {
+    if (args[posKey] !== undefined && (typeof args[posKey] !== 'number' || !Number.isFinite(args[posKey]) || args[posKey] <= 0)) {
+      throw new Error(`Invalid params: "${posKey}" must be a positive finite number (> 0).`);
+    }
+  }
+  for (const nonNegKey of ['totalLineSetFt', 'factoryPrechargeFt', 'extraOzPerFt', 'elevationFt', 'actualMitigationCfm']) {
+    if (args[nonNegKey] !== undefined && (typeof args[nonNegKey] !== 'number' || !Number.isFinite(args[nonNegKey]) || args[nonNegKey] < 0)) {
+      throw new Error(`Invalid params: "${nonNegKey}" must be a non-negative finite number (>= 0).`);
+    }
+  }
+  for (const boolKey of ['hasRdsInstalled', 'hasZoneDampers', 'rdsOpensAllZoneDampers', 'hasLowDuctOpeningUnder5_9Ft', 'hasFalseCeilingReturnPlenum']) {
+    if (args[boolKey] !== undefined && typeof args[boolKey] !== 'boolean') {
+      throw new Error(`Invalid params: "${boolKey}" must be a boolean.`);
+    }
+  }
+
+  const cleanMd = (v) => String(v ?? '').replace(/[\r\n\t]+/g, ' ').replace(/\|/g, '\\|').trim();
+  const cleanCsv = (v) => {
+    const raw = String(v ?? '').replace(/[\r\n]+/g, ' ').trim();
+    const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
+
+  const LB_TO_KG = 0.45359237;
+  const KG_TO_LB = 2.20462262;
+  const FT_TO_M = 0.3048;
+  const M2_TO_FT2 = 10.7639104;
+  const M3H_TO_CFM = 0.58857778;
+
+  const projectOrSiteName =
+    String(args.projectOrSiteName || 'Jobsite Split System')
+      .replace(/[\r\n\t]+/g, ' ')
+      .trim()
+      .slice(0, 120) || 'Jobsite Split System';
+  const refrigerant = args.refrigerant;
+  const spec = a2lSpecs[refrigerant];
+  const systemType = args.systemType === 'non_ducted' ? 'non_ducted' : 'ducted';
+  const releaseHeightPreset = args.releaseHeightPreset || 'wall';
+  const releaseHeightM = releaseHeightMap[releaseHeightPreset];
+
+  const clampNum = (v, min, max, fb) => {
+    const n = Number(v ?? fb);
+    if (!Number.isFinite(n)) return fb;
+    return Math.max(min, Math.min(max, n));
+  };
+
+  const factoryChargeLb = clampNum(args.factoryChargeLb, 0.1, 1000, 10.0);
+  const totalLineSetFt = clampNum(args.totalLineSetFt, 0, 1000, 15);
+  const factoryPrechargeFt = clampNum(args.factoryPrechargeFt, 0, 500, 15);
+  const extraOzPerFt = clampNum(args.extraOzPerFt, 0, 20, 0.6);
+  const elevationFt = clampNum(args.elevationFt, 0, 16000, 0);
+  const conditionedAreaFt2 = clampNum(args.conditionedAreaFt2, 10, 500000, 1200);
+  const smallestZoneAreaFt2 = clampNum(args.smallestZoneAreaFt2, 10, 500000, conditionedAreaFt2);
+  const actualMitigationCfm = clampNum(args.actualMitigationCfm, 0, 200000, systemType === 'ducted' ? 400 : 0);
+
+  const hasRdsInstalled = Boolean(args.hasRdsInstalled ?? (systemType === 'ducted'));
+  const hasZoneDampers = Boolean(args.hasZoneDampers ?? false);
+  const rdsOpensAllZoneDampers = Boolean(args.rdsOpensAllZoneDampers ?? false);
+  const hasLowDuctOpeningUnder5_9Ft = Boolean(args.hasLowDuctOpeningUnder5_9Ft ?? false);
+  const hasFalseCeilingReturnPlenum = Boolean(args.hasFalseCeilingReturnPlenum ?? false);
+
+  const extraLineSetFt = Math.max(0, Number((totalLineSetFt - factoryPrechargeFt).toFixed(2)));
+  const addedLineSetChargeOz = Number((extraLineSetFt * extraOzPerFt).toFixed(2));
+  const addedLineSetChargeLb = Number((addedLineSetChargeOz / 16).toFixed(2));
+  const totalSystemChargeLb = Number((factoryChargeLb + addedLineSetChargeOz / 16).toFixed(2));
+  const totalSystemChargeKg = Number((totalSystemChargeLb * LB_TO_KG).toFixed(4));
+
+  const m1Kg = Number((6 * spec.lflKgM3).toFixed(4));
+  const m2Kg = Number((52 * spec.lflKgM3).toFixed(4));
+  const m3Kg = Number((260 * spec.lflKgM3).toFixed(4));
+  const m1Lb = Number((m1Kg * KG_TO_LB).toFixed(2));
+  const m2Lb = Number((m2Kg * KG_TO_LB).toFixed(2));
+  const m3Lb = Number((m3Kg * KG_TO_LB).toFixed(2));
+
+  const altKnots = [
+    [0, 1.0], [600, 1.0], [800, 1.02], [1000, 1.05], [1200, 1.07], [1400, 1.1],
+    [1600, 1.12], [1800, 1.15], [2000, 1.18], [2200, 1.21], [2400, 1.25], [2600, 1.28],
+    [2800, 1.32], [3000, 1.36], [3200, 1.4], [3600, 1.5], [4000, 1.61], [4600, 1.8],
+  ];
+  const elevationM = elevationFt * FT_TO_M;
+  let interpAf = altKnots[altKnots.length - 1][1];
+  if (elevationM <= altKnots[0][0]) {
+    interpAf = altKnots[0][1];
+  } else {
+    for (let i = 0; i < altKnots.length - 1; i++) {
+      const [m0, af0] = altKnots[i];
+      const [m1, af1] = altKnots[i + 1];
+      if (elevationM >= m0 && elevationM <= m1) {
+        const t = m1 === m0 ? 0 : (elevationM - m0) / (m1 - m0);
+        interpAf = af0 + t * (af1 - af0);
+        break;
+      }
+    }
+  }
+  const altitudeAdjustmentFactor = Number(interpAf.toFixed(2));
+  const exceedsUl3200mAltitudeRating = elevationM > 3205;
+
+  const unmitigatedExempt = totalSystemChargeKg <= m1Kg + 1e-6;
+  const exceedsM2UnmitigatedCap = totalSystemChargeKg > m2Kg + 1e-6;
+  const exceedsM3SingleCircuitCap = totalSystemChargeKg > m3Kg + 1e-6;
+  const poeOilNoteRequired = totalSystemChargeLb > 20;
+  const recommendedExtraPoeOilFlOz = poeOilNoteRequired ? Math.ceil((totalSystemChargeLb - 20) / 5) : 0;
+
+  const evaluatedAreaFt2 =
+    systemType === 'ducted' && hasZoneDampers && !rdsOpensAllZoneDampers
+      ? Math.min(conditionedAreaFt2, smallestZoneAreaFt2)
+      : conditionedAreaFt2;
+  const evaluatedAreaM2 = evaluatedAreaFt2 / M2_TO_FT2;
+
+  const calcUnmitigatedAminM2 = (h0) => {
+    const eq1 = Math.pow(totalSystemChargeKg / (2.5 * Math.pow(spec.lflKgM3, 1.25) * h0), 2);
+    const eq2 = totalSystemChargeKg / (0.5 * spec.lflKgM3 * h0);
+    return Math.min(eq1, eq2) * altitudeAdjustmentFactor;
+  };
+
+  const rdsTriggerReasons = [];
+  if (!unmitigatedExempt) {
+    if (exceedsM2UnmitigatedCap) {
+      rdsTriggerReasons.push(`circuit charge (${totalSystemChargeLb} lb) exceeds unmitigated m2 cap (${m2Lb} lb = 52 × LFL)`);
+    }
+    if (systemType === 'ducted') {
+      if (hasLowDuctOpeningUnder5_9Ft) rdsTriggerReasons.push('duct opening < 5.9 ft (1.8 m) above floor (ASHRAE 15-2022 §7.6.2.3)');
+      if (hasFalseCeilingReturnPlenum) rdsTriggerReasons.push('false-ceiling unducted return plenum (ASHRAE 15-2022 §7.6.2.3)');
+      if (hasZoneDampers) rdsTriggerReasons.push('multi-zone motorized dampers installed');
+      const unmitDuctH0 = hasLowDuctOpeningUnder5_9Ft ? 0.6 : 1.8;
+      const unmitDuctAminFt2 = calcUnmitigatedAminM2(unmitDuctH0) * M2_TO_FT2;
+      if (evaluatedAreaFt2 < unmitDuctAminFt2) {
+        rdsTriggerReasons.push(`space area (${evaluatedAreaFt2} sq ft) is below unmitigated Amin (${unmitDuctAminFt2.toFixed(1)} sq ft)`);
+      }
+    }
+  }
+  const rdsRequired = rdsTriggerReasons.length > 0;
+
+  let requiredAreaM2 = 0;
+  let requiredAreaFt2 = 0;
+  let requiredQminM3h = 0;
+  let requiredQminCfm = 0;
+  let areaFormulaUsed = 'EXEMPT_MC_LE_M1';
+
+  if (!unmitigatedExempt) {
+    if (systemType === 'ducted' && hasRdsInstalled) {
+      const rawTaMinM2 = (totalSystemChargeKg / (0.5 * spec.lflKgM3 * 2.2)) * altitudeAdjustmentFactor;
+      requiredAreaM2 = Number(rawTaMinM2.toFixed(2));
+      requiredAreaFt2 = Number((rawTaMinM2 * M2_TO_FT2).toFixed(2));
+      const rawQminM3h = (30 * totalSystemChargeKg) / spec.lflKgM3;
+      requiredQminM3h = Number(rawQminM3h.toFixed(1));
+      requiredQminCfm = Math.round(rawQminM3h * M3H_TO_CFM);
+      areaFormulaUsed = 'UL_60335_2_40_ANNEX_GG_TAMIN_DUCTED_MITIGATED';
+    } else {
+      const h0 = systemType === 'ducted' ? (hasLowDuctOpeningUnder5_9Ft ? 0.6 : 1.8) : releaseHeightM;
+      const rawAminM2 = calcUnmitigatedAminM2(h0);
+      requiredAreaM2 = Number(rawAminM2.toFixed(2));
+      requiredAreaFt2 = Number((rawAminM2 * M2_TO_FT2).toFixed(2));
+      if (hasRdsInstalled) {
+        const rawQminM3h = (30 * totalSystemChargeKg) / spec.lflKgM3;
+        requiredQminM3h = Number(rawQminM3h.toFixed(1));
+        requiredQminCfm = Math.round(rawQminM3h * M3H_TO_CFM);
+      }
+      areaFormulaUsed = 'UL_60335_2_40_ANNEX_GG_AMIN_UNMITIGATED';
+    }
+  }
+
+  const effectiveZoneDampers = systemType === 'ducted' && hasZoneDampers;
+  let mMaxKg;
+  if (systemType === 'ducted' && hasRdsInstalled) {
+    mMaxKg = Math.min(m3Kg, Math.max(m1Kg, (evaluatedAreaM2 / altitudeAdjustmentFactor) * 0.5 * spec.lflKgM3 * 2.2));
+  } else {
+    const h0 = systemType === 'ducted' ? (hasLowDuctOpeningUnder5_9Ft ? 0.6 : 1.8) : releaseHeightM;
+    const baseAreaM2 = evaluatedAreaM2 / altitudeAdjustmentFactor;
+    const mEq1 = 2.5 * Math.pow(spec.lflKgM3, 1.25) * h0 * Math.sqrt(baseAreaM2);
+    const mEq2 = 0.5 * spec.lflKgM3 * h0 * baseAreaM2;
+    mMaxKg = Math.min(hasRdsInstalled ? m3Kg : m2Kg, Math.max(m1Kg, Math.max(mEq1, mEq2)));
+  }
+  const maxAllowableChargeLb = Number((mMaxKg * KG_TO_LB).toFixed(2));
+
+  const blockingFailures = [];
+  if (exceedsM3SingleCircuitCap) {
+    blockingFailures.push(`Total circuit charge (${totalSystemChargeLb} lb) exceeds UL 60335-2-40 single-circuit m3 cap (${m3Lb} lb = 260 × LFL).`);
+  }
+  if (!unmitigatedExempt && systemType === 'non_ducted' && exceedsM2UnmitigatedCap && !hasRdsInstalled) {
+    blockingFailures.push(`Non-ducted charge (${totalSystemChargeLb} lb) exceeds unmitigated m2 limit (${m2Lb} lb); active UL-listed RDS mitigation is mandatory.`);
+  }
+  if (rdsRequired && !hasRdsInstalled) {
+    blockingFailures.push(`Integral UL 60335-2-40 Annex LL RDS is required (${rdsTriggerReasons.join('; ')}) but not marked installed.`);
+  }
+  if (!unmitigatedExempt && evaluatedAreaFt2 + 1e-6 < requiredAreaFt2) {
+    if (effectiveZoneDampers && !rdsOpensAllZoneDampers && conditionedAreaFt2 >= requiredAreaFt2) {
+      blockingFailures.push(`ZONING DAMPER TRAP: Total floor area (${conditionedAreaFt2} sq ft) clears TAmin (${requiredAreaFt2} sq ft), but isolated smallest zone (${smallestZoneAreaFt2} sq ft) fails because zone dampers do not open on RDS alarm.`);
+    } else {
+      blockingFailures.push(`Evaluated conditioned area (${evaluatedAreaFt2} sq ft) is below minimum required ${systemType === 'ducted' && hasRdsInstalled ? 'TAmin' : 'Amin'} (${requiredAreaFt2} sq ft @ AF ${altitudeAdjustmentFactor.toFixed(2)}).`);
+    }
+  }
+  if (requiredQminCfm > 0 && actualMitigationCfm < requiredQminCfm) {
+    blockingFailures.push(`Configured RDS mitigation airflow (${actualMitigationCfm} CFM) is below minimum required Qmin (${requiredQminCfm} CFM).`);
+  }
+
+  const fieldWarnings = [];
+  if (exceedsUl3200mAltitudeRating) {
+    fieldWarnings.push(`Site elevation (${elevationFt.toLocaleString()} ft) exceeds standard UL 60335-2-40 3,200 m (10,500 ft) appliance rating table.`);
+  }
+  if (poeOilNoteRequired) {
+    fieldWarnings.push(`Total charge (${totalSystemChargeLb} lb) exceeds 20 lb — verify OEM compressor POE oil supplement (~${recommendedExtraPoeOilFlOz} fl oz).`);
+  }
+  if (totalSystemChargeLb >= 15 && spec.gwp > 53) {
+    fieldWarnings.push(`Total charge (${totalSystemChargeLb} lb, GWP ${spec.gwp}) >= 15 lb: subject to 2026 EPA AIM Act 40 CFR § 84.106 leak-repair thresholds.`);
+  }
+
+  const complianceStatus = blockingFailures.length === 0 ? 'PASS' : 'FAIL';
+  const scopeDisclaimer =
+    'Field Engineering & Pre-Installation Sizing Aid ONLY — Not a PE-stamped mechanical design, not a substitute for the specific OEM Installation & Operation Manual (IOM) nameplate tables, and not Authority Having Jurisdiction (AHJ) code approval (IMC / UMC / ASHRAE 15 / ASHRAE 15.2 / UL 60335-2-40).';
+
+  const checkRows = [
+    { gate: '1. Class A2L Refrigerant & UL 60335-2-40 Thresholds', status: exceedsM3SingleCircuitCap ? 'FAIL (> m3)' : unmitigatedExempt ? 'EXEMPT (<= m1)' : 'ACTIVE (> m1)', detail: `${refrigerant} (LFL ${spec.lflKgM3} kg/m³ · GWP ${spec.gwp}) — m1 = ${m1Lb} lb · m2 = ${m2Lb} lb · m3 = ${m3Lb} lb` },
+    { gate: '2. Total Single-Circuit Charge (Factory + Line Set)', status: exceedsM3SingleCircuitCap ? 'FAIL' : 'CALCULATED', detail: `${totalSystemChargeLb} lb (${totalSystemChargeKg.toFixed(2)} kg) = ${factoryChargeLb} lb factory + ${addedLineSetChargeOz} oz` },
+    { gate: '3. Elevation & UL Altitude Adjustment Factor (AF)', status: exceedsUl3200mAltitudeRating ? 'VERIFY >3,200m' : 'PASS', detail: `${elevationFt.toLocaleString()} ft -> AF = ${altitudeAdjustmentFactor.toFixed(2)}` },
+    { gate: `4. Minimum Conditioned Floor Area (${systemType === 'ducted' && hasRdsInstalled ? 'TAmin Eq. GG.15DV' : 'Amin Annex GG.2'})`, status: unmitigatedExempt || evaluatedAreaFt2 + 1e-6 >= requiredAreaFt2 ? 'PASS' : 'FAIL', detail: unmitigatedExempt ? `Exempt (<= ${m1Lb} lb)` : `Evaluated ${evaluatedAreaFt2} sq ft vs Required ${requiredAreaFt2.toFixed(2)} sq ft · Max charge = ${maxAllowableChargeLb} lb` },
+    { gate: '5. Mitigation Circulation Airflow (Qmin Eq. GG.17DV)', status: requiredQminCfm === 0 ? 'EXEMPT' : actualMitigationCfm >= requiredQminCfm ? 'PASS' : 'FAIL', detail: requiredQminCfm === 0 ? '0 CFM required' : `Configured ${actualMitigationCfm} CFM vs Required ${requiredQminCfm} CFM (${requiredQminM3h} m³/h)` },
+    { gate: '6. Motorized Zoning Damper Isolation Check', status: !effectiveZoneDampers || rdsOpensAllZoneDampers || evaluatedAreaFt2 + 1e-6 >= requiredAreaFt2 ? 'PASS' : 'FAIL (ISOLATED ZONE)', detail: systemType !== 'ducted' ? 'N/A — Non-ducted appliance' : !effectiveZoneDampers ? 'Single-zone distribution' : rdsOpensAllZoneDampers ? `All dampers drive open on RDS alarm (${conditionedAreaFt2} sq ft)` : `Smallest isolated zone (${smallestZoneAreaFt2} sq ft) governs` },
+    { gate: '7. ASHRAE 15-2022 §7.6.2.3 & Annex LL RDS Gate', status: !rdsRequired ? 'EXEMPT' : hasRdsInstalled ? 'PASS' : 'FAIL', detail: !rdsRequired ? 'No mandatory RDS trigger above m1' : hasRdsInstalled ? 'Integral Annex LL RDS installed' : `RDS missing (${rdsTriggerReasons.join('; ')})` },
+    { gate: '8. Ignition Sources, Indoor Joints & EPA 40 CFR § 84.106', status: totalSystemChargeLb >= 15 && spec.gwp > 53 ? '15-LB AIM LOG' : 'CHECKLIST', detail: `Brazed or UL 207 / ISO 14903 press-fit indoor joints <=5 g/yr; CGA 164 left-hand adapter${totalSystemChargeLb >= 15 && spec.gwp > 53 ? '; >=15 lb AIM Act leak log' : ''}.` },
+  ];
+
+  const fmtMd = (rows) => rows.map((r) => `| ${cleanMd(r.gate)} | **${r.status}** | ${cleanMd(r.detail)} |`);
+  const mdHeader = [
+    `# Class A2L Room Area, Charge Limit & RDS Airflow Sheet — ${cleanMd(projectOrSiteName)}`,
+    `- **Applicable Standards:** UL 60335-2-40 (4th Ed. Annex GG & LL) · ASHRAE 15-2022 §7.6.2.3 · ASHRAE 15.2-2022`,
+    `- **Refrigerant & Distribution:** ${spec.label} · ${systemType === 'ducted' ? 'Ducted System' : `Non-Ducted (${releaseHeightPreset} h0 = ${releaseHeightM} m)`}`,
+    `- **Total Circuit Charge (mc):** **${totalSystemChargeLb} lb** (${totalSystemChargeKg.toFixed(2)} kg) · m1 = ${m1Lb} lb · m2 = ${m2Lb} lb · m3 = ${m3Lb} lb`,
+    `- **Minimum Required Area / Airflow:** **${requiredAreaFt2.toFixed(1)} sq ft** (${requiredAreaM2} m² @ AF ${altitudeAdjustmentFactor.toFixed(2)}) · **Qmin = ${requiredQminCfm} CFM**`,
+    `- **Compliance Verdict:** **${complianceStatus}**`,
+    `- **Notice:** ${scopeDisclaimer}`,
+    ``,
+    `| Commissioning / Code Gate | Status | Calculated Field Requirement |`,
+    `| --- | --- | --- |`,
+  ];
+
+  const previewChecklistMarkdown = [
+    ...mdHeader,
+    ...fmtMd(checkRows.slice(0, 3)),
+    `| ... *(Full 8-Gate UL 60335-2-40 & ASHRAE 15.2 Commissioning Matrix + Field Sign-Off Block)* | *Pro Unlock* | *Unlock downloadable .md permit sheet & .csv room schedule with Second Foreman Pro ($29/mo or $149/yr).* |`,
+  ].join('\n');
+
+  const fullChecklistMarkdown = isPro
+    ? [
+        ...mdHeader,
+        ...fmtMd(checkRows),
+        ...(fieldWarnings.length ? [``, `## Field Engineering & Code Notes`, ...fieldWarnings.map((w) => `- ${cleanMd(w)}`)] : []),
+        ``,
+        `## Technician A2L Startup & AHJ Inspection Sign-Off Block`,
+        `- [ ] **Cylinder & Liquid Charging Verified:** Charged from PMS 185 red-band cylinder via left-hand CGA 164 (<50 lb) / CGA 670 adapter in liquid phase.`,
+        `- [ ] **Permanent Charge Label Completed:** Marked factory charge (${factoryChargeLb} lb), extra line set (${extraLineSetFt} ft), added trim (${addedLineSetChargeOz} oz), and total charge (${totalSystemChargeLb} lb).`,
+        `- [ ] **Indoor Field Joints Leak-Tested:** Brazed or UL 207 / ISO 14903 listed press-fit indoor joints verified <= 5 g/yr (0.2 oz/yr).`,
+        `- [ ] **Annex LL RDS Alarm & Airflow Proof Tested:** Confirmed compressor lockout, electric-heat cutout, and >= ${requiredQminCfm} CFM blower response within 15–30 seconds.`,
+      ].join('\n')
+    : null;
+
+  const fullScheduleCsv = isPro
+    ? [
+        'project_or_site_name,refrigerant,system_type,factory_charge_lb,extra_lineset_ft,added_lineset_oz,total_charge_lb,elevation_ft,altitude_af,evaluated_area_ft2,required_area_ft2,required_qmin_cfm,actual_mitigation_cfm,rds_required,has_rds_installed,compliance_status',
+        [
+          cleanCsv(projectOrSiteName),
+          cleanCsv(refrigerant),
+          cleanCsv(systemType),
+          cleanCsv(factoryChargeLb),
+          cleanCsv(extraLineSetFt),
+          cleanCsv(addedLineSetChargeOz),
+          cleanCsv(totalSystemChargeLb),
+          cleanCsv(elevationFt),
+          cleanCsv(altitudeAdjustmentFactor),
+          cleanCsv(evaluatedAreaFt2),
+          cleanCsv(requiredAreaFt2),
+          cleanCsv(requiredQminCfm),
+          cleanCsv(actualMitigationCfm),
+          cleanCsv(rdsRequired),
+          cleanCsv(hasRdsInstalled),
+          cleanCsv(complianceStatus),
+        ].join(','),
+      ].join('\n')
+    : null;
+
+  return {
+    projectOrSiteName,
+    refrigerant,
+    refrigerantLabel: spec.label,
+    lflKgM3: spec.lflKgM3,
+    lflLb1000Ft3: spec.lflLb1000Ft3,
+    rclLb1000Ft3: spec.rclLb1000Ft3,
+    gwp: spec.gwp,
+    systemType,
+    releaseHeightPreset,
+    releaseHeightM,
+    factoryChargeLb,
+    totalLineSetFt,
+    factoryPrechargeFt,
+    extraOzPerFt,
+    extraLineSetFt,
+    addedLineSetChargeOz,
+    addedLineSetChargeLb,
+    totalSystemChargeLb,
+    totalSystemChargeKg,
+    m1Lb,
+    m2Lb,
+    m3Lb,
+    elevationFt,
+    altitudeAdjustmentFactor,
+    exceedsUl3200mAltitudeRating,
+    conditionedAreaFt2,
+    smallestZoneAreaFt2,
+    evaluatedAreaFt2,
+    requiredAreaM2,
+    requiredAreaFt2,
+    areaFormulaUsed,
+    requiredQminM3h,
+    requiredQminCfm,
+    actualMitigationCfm,
+    maxAllowableChargeLb,
+    unmitigatedExempt,
+    exceedsM2UnmitigatedCap,
+    exceedsM3SingleCircuitCap,
+    poeOilNoteRequired,
+    recommendedExtraPoeOilFlOz,
+    rdsRequired,
+    rdsTriggerReasons,
+    hasRdsInstalled,
+    hasZoneDampers,
+    rdsOpensAllZoneDampers,
+    hasLowDuctOpeningUnder5_9Ft,
+    hasFalseCeilingReturnPlenum,
+    complianceStatus,
+    blockingFailures,
+    fieldWarnings,
+    isPro,
+    checks: isPro ? checkRows : checkRows.slice(0, 3),
+    scopeDisclaimer,
+    previewChecklistMarkdown,
+    fullChecklistMarkdown,
+    fullScheduleCsv,
+    workbenchUrl: 'https://secondforeman.com/epa-608-practice-test/a2l-charge-limit-calculator/',
+    superheatCalculatorUrl: 'https://secondforeman.com/epa-608-practice-test/superheat-subcooling-calculator/',
+    leakRateCalculatorUrl: 'https://secondforeman.com/epa-608-practice-test/leak-rate-calculator/',
+    simulatorUrl: 'https://secondforeman.com/epa-608-practice-test/',
+    proMonthlyCheckoutUrl: 'https://buy.stripe.com/bJeaEWbzU1Cd3Lt3wsfUQ05',
+    proAnnualCheckoutUrl: 'https://buy.stripe.com/8x214meM6cgRchZ1okfUQ06',
+  };
+}
+
 function validateSafePublicHttpsUrl(rawUrl) {
   let parsed;
   try {
@@ -996,7 +1404,7 @@ export async function handleMcpRequest(req, options = {}) {
         capabilities: { tools: {} },
         serverInfo: {
           name: 'contextguard-mcp',
-          version: '1.7.0',
+          version: '1.8.0',
         },
       },
     };
@@ -1284,6 +1692,51 @@ export async function handleMcpRequest(req, options = {}) {
                 },
               },
               required: ['targetState'],
+            },
+          },
+          {
+            name: 'epa608_calculate_a2l_room_charge_limit',
+            description:
+              'Calculates UL 60335-2-40 (4th Ed. Annex GG & LL) and ASHRAE 15-2022 / 15.2 Class A2L refrigerant room-area limits (ducted TAmin Eq. GG.15DV & non-ducted Amin Annex GG.2), total single-circuit charge (factory + extra line set), mandatory RDS circulation airflow (Qmin CFM Eq. GG.17DV), motorized zoning damper isolation checks, and high-altitude AF multipliers for R-454B, R-32, R-454A, R-454C, R-1234yf, and R-1234ze(E).',
+            annotations: { title: 'Calculate Class A2L Room Area, Charge Limit & RDS Qmin CFM', ...READ_ONLY_LOCAL },
+            inputSchema: {
+              type: 'object',
+              properties: {
+                projectOrSiteName: { type: 'string', description: 'Optional jobsite, RTU, or split-system identifier.' },
+                refrigerant: {
+                  type: 'string',
+                  enum: ['R-454B', 'R-32', 'R-454A', 'R-454C', 'R-1234yf', 'R-1234ze(E)'],
+                  description: 'Class A2L refrigerant (default R-454B).',
+                },
+                systemType: {
+                  type: 'string',
+                  enum: ['ducted', 'non_ducted'],
+                  description: 'Air distribution type: ducted (TAmin Eq. GG.15DV) or non_ducted (Amin Annex GG.2).',
+                },
+                releaseHeightPreset: {
+                  type: 'string',
+                  enum: ['floor', 'window', 'wall', 'ceiling'],
+                  description: 'Non-ducted indoor release height h0 preset (floor=0.6m, window=1.0m, wall=1.8m, ceiling=2.2m).',
+                },
+                factoryChargeLb: { type: 'number', description: 'Condenser factory nameplate charge in lb (> 0).' },
+                totalLineSetFt: { type: 'number', description: 'Total installed liquid line-set length in ft (>= 0, default 15).' },
+                factoryPrechargeFt: { type: 'number', description: 'Factory precharged line-set length in ft (>= 0, default 15).' },
+                extraOzPerFt: { type: 'number', description: 'Added liquid line-set trim factor in oz/ft (>= 0, default 0.6).' },
+                conditionedAreaFt2: { type: 'number', description: 'Total conditioned floor area served by the system in sq ft (> 0).' },
+                smallestZoneAreaFt2: { type: 'number', description: 'Smallest isolated zone floor area in sq ft (> 0) when motorized zone dampers are present.' },
+                elevationFt: { type: 'number', description: 'Jobsite elevation above sea level in ft (>= 0, default 0).' },
+                hasRdsInstalled: { type: 'boolean', description: 'True if an integral UL 60335-2-40 Annex LL Refrigerant Detection System (RDS) is installed.' },
+                actualMitigationCfm: { type: 'number', description: 'Configured indoor circulation blower RDS mitigation airflow in CFM (>= 0).' },
+                hasZoneDampers: { type: 'boolean', description: 'True if motorized zone dampers are installed on supply trunks.' },
+                rdsOpensAllZoneDampers: { type: 'boolean', description: 'True if the zone control board drives all dampers 100% open upon RDS alarm.' },
+                hasLowDuctOpeningUnder5_9Ft: { type: 'boolean', description: 'True if any supply/return opening is < 5.9 ft (1.8 m) above the floor.' },
+                hasFalseCeilingReturnPlenum: { type: 'boolean', description: 'True if an unducted false-ceiling return air plenum is used.' },
+                proKey: {
+                  type: 'string',
+                  description: 'Optional Second Foreman SC1. Pro license key to unlock the full 8-gate commissioning .md permit sheet and .csv schedule.',
+                },
+              },
+              required: ['refrigerant'],
             },
           },
         ],
@@ -2341,6 +2794,15 @@ export async function handleMcpRequest(req, options = {}) {
         };
       }
 
+      if (toolName === 'epa608_calculate_a2l_room_charge_limit') {
+        const out = calculateA2lRoomChargeLimit(toolArgs, { isPro });
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }] },
+        };
+      }
+
       return {
         jsonrpc: '2.0',
         id,
@@ -2461,7 +2923,7 @@ async function runCli() {
     return;
   }
 
-  console.log(`ContextGuard v1.7.0 — AI-Coding Token-Burn Auditor & MCP Server (Second Foreman LLC)
+  console.log(`ContextGuard v1.8.0 — AI-Coding Token-Burn Auditor & MCP Server (Second Foreman LLC)
 
 Usage:
   npx github:oneandroid-max/contextguard-mcp audit [dir] [--max-boot-tokens 6000] [--json]
@@ -2477,6 +2939,7 @@ Live Web Workbench, Chrome Extension & Pro Suite:
   https://secondforeman.com/bidradar/ada-title-ii-exceptions-undue-burden-worksheet/
   https://secondforeman.com/bidradar/eaa-en-301-549-auditor/
   https://secondforeman.com/bidradar/vpat-acroform-auditor/
+  https://secondforeman.com/epa-608-practice-test/a2l-charge-limit-calculator/
   https://secondforeman.com/epa-608-practice-test/superheat-subcooling-calculator/
   https://secondforeman.com/signalclip/`);
 }

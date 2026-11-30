@@ -3,12 +3,12 @@
   "name": "io.github.oneandroid-max/ada-title-ii-pdf-inspector",
   "title": "ADA Title II & ISO 14289-1 (PDF/UA-1) File Inspector",
   "description": "Inspect PDFs against 7 ISO 14289-1 (PDF/UA-1) & DOJ ADA Title II checks and remediation costs.",
-  "websiteUrl": "https://secondforeman.com/bidradar/pdf-ua-file-inspector/",
+  "websiteUrl": "https://secondforeman.com/bidradar/pdf-ua-file-inspector/?ref=mcp-registry",
   "repository": {
     "url": "https://github.com/oneandroid-max/contextguard-mcp",
     "source": "github"
   },
-  "version": "1.7.0",
+  "version": "1.8.0",
   "remotes": [
     {
       "type": "streamable-http",

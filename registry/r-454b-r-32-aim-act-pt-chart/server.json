@@ -3,12 +3,12 @@
   "name": "io.github.oneandroid-max/r-454b-r-32-aim-act-pt-chart",
   "title": "HVAC R-454B & R-32 P-T Chart, Glide & AIM Act Tool",
   "description": "NIST R-454B & R-32 P-T superheat, subcooling, glide & 15-lb AIM Act leak rates.",
-  "websiteUrl": "https://secondforeman.com/epa-608-practice-test/superheat-subcooling-calculator/",
+  "websiteUrl": "https://secondforeman.com/epa-608-practice-test/superheat-subcooling-calculator/?ref=mcp-registry",
   "repository": {
     "url": "https://github.com/oneandroid-max/contextguard-mcp",
     "source": "github"
   },
-  "version": "1.7.0",
+  "version": "1.8.0",
   "remotes": [
     {
       "type": "streamable-http",

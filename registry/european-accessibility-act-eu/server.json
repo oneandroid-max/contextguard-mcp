@@ -3,12 +3,12 @@
   "name": "io.github.oneandroid-max/european-accessibility-act-eu",
   "title": "European Accessibility Act (Directive 2019/882) & BFSG Auditor",
   "description": "Audit EU EAA Directive 2019/882, German Barrierefreiheitsstaerkungsgesetz & EN 301 549 Web + PDFs.",
-  "websiteUrl": "https://secondforeman.com/bidradar/eaa-en-301-549-auditor/",
+  "websiteUrl": "https://secondforeman.com/bidradar/eaa-en-301-549-auditor/?ref=mcp-registry",
   "repository": {
     "url": "https://github.com/oneandroid-max/contextguard-mcp",
     "source": "github"
   },
-  "version": "1.7.0",
+  "version": "1.8.0",
   "remotes": [
     {
       "type": "streamable-http",

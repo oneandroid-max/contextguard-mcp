@@ -3,12 +3,12 @@
   "name": "io.github.oneandroid-max/acroform-pdf-form-accessibility",
   "title": "Fillable PDF AcroForm, XFA Lockout & VPAT 2.5 Auditor",
   "description": "Audit fillable PDF AcroForm /TU tooltips, /XFA lockouts, and generate ITI VPAT 2.5 drafts.",
-  "websiteUrl": "https://secondforeman.com/bidradar/vpat-acroform-auditor/",
+  "websiteUrl": "https://secondforeman.com/bidradar/vpat-acroform-auditor/?ref=mcp-registry",
   "repository": {
     "url": "https://github.com/oneandroid-max/contextguard-mcp",
     "source": "github"
   },
-  "version": "1.7.0",
+  "version": "1.8.0",
   "remotes": [
     {
       "type": "streamable-http",

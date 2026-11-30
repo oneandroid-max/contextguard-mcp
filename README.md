@@ -79,7 +79,7 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 }
 ```
 
-### Exposed MCP Tools (`v1.7.0` — `15` Read-Only & Annotated Tools · `30` Active Official MCP Registry Servers)
+### Exposed MCP Tools (`v1.8.0` — `16` Read-Only & Annotated Tools · `30` Active Official MCP Registry Servers)
 
 | Tool | What It Does |
 | --- | --- |
@@ -95,6 +95,7 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 | `ada_audit_public_webpage` | SSRF-hardened read-only `WCAG 2.2 AA` & linked-PDF quick audit on any public `https://` webpage (`lang`, `title`, `h1`, `img[alt]`, `iframe[title]`, `.pdf` count). |
 | `ada_inspect_public_pdf_ua` | SSRF-hardened ISO 14289-1 (`PDF/UA-1`) & WCAG 2.1 AA binary PDF inspector checking `/MarkInfo`, `/StructTreeRoot`, `pdfuaid:part=1` XMP, `/Lang`, `/DisplayDocTitle`, raster scan OCR flags, and `$1.50/$3.00` remediation cost. |
 | `ada_inspect_acroform_and_vpat` | SSRF-hardened fillable PDF `/AcroForm` (`/TU` accessible tooltips, `/Tabs /S` order, `/XFA` lockout) auditor and `14`-criterion **ITI VPAT 2.5 Automated Technical Self-Assessment Draft** generator (Section 508, HHS Section 504 `91 FR 25496`, DOJ Title II, Colorado `HB21-1110`). |
+| `epa608_calculate_a2l_room_charge_limit` | Calculates **UL 60335-2-40 (`4th Ed. Annex GG & LL`) & ASHRAE `15-2022` / `15.2`** Class A2L refrigerant room-area limits (`TAmin` & `Amin`), total single-circuit charge, mandatory RDS circulation airflow (`Qmin` CFM), motorized zoning damper isolation checks, and high-altitude `AF` multipliers for `R-454B`, `R-32`, `R-454A`, `R-454C`, `R-1234yf`, and `R-1234ze(E)` *(field sizing aid — not PE-stamped design)*. |
 | `epa608_calculate_leak_rate` | Computes `2026` EPA Section 608 & AIM Act `40 CFR § 84.106` (`>= 15 lb` HFC/A2L `GWP > 53`) annualizing & rolling 12-month refrigerant leak rates. |
 | `epa608_calculate_superheat_subcooling` | Computes NIST REFPROP 10 / Chemours `R-454B`, `R-32`, `R-410A`, and `R-22` vapor dew-point superheat, liquid bubble-point subcooling, zeotropic glide, ACCA fixed-orifice target superheat, and elevation-corrected commissioning diagnostics. |
 | `govcon_calculate_gpc_unison_margin` | Calculates Unison Marketplace (`<= 3.93%` GSA GS-35F-131GA fee) & Federal `$15,000` GPC (`FAR 13.2` + Stripe `2.9% + $0.30`) net profit, FOB Destination margin, and floor-safe seller bid. |
@@ -114,6 +115,7 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 - **Free Unison Marketplace & Federal `$15k` GPC Margin Calculator:** [https://secondforeman.com/bidradar/unison-gpc-margin-calculator/](https://secondforeman.com/bidradar/unison-gpc-margin-calculator/)
 - **Free AI-Coding Compaction & Prompt-Cache Cost Calculator:** [https://secondforeman.com/contextguard/token-burn-calculator/](https://secondforeman.com/contextguard/token-burn-calculator/)
 - **Free ADA Title II PDF/UA-1 & WCAG 2.1 AA Budget Estimator (`91 FR 20902`):** [https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/](https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/)
+- **Free UL 60335-2-40 & ASHRAE 15.2 Class A2L Room Area, Charge Limit & RDS `Qmin` CFM Calculator:** [https://secondforeman.com/epa-608-practice-test/a2l-charge-limit-calculator/](https://secondforeman.com/epa-608-practice-test/a2l-charge-limit-calculator/)
 - **Free 2026 EPA Section 608 & AIM Act A2L Leak-Rate Calculator:** [https://secondforeman.com/epa-608-practice-test/leak-rate-calculator/](https://secondforeman.com/epa-608-practice-test/leak-rate-calculator/)
 - **Free 2026 HVAC `R-454B` & `R-32` Superheat, Subcooling & Glide Calculator:** [https://secondforeman.com/epa-608-practice-test/superheat-subcooling-calculator/](https://secondforeman.com/epa-608-practice-test/superheat-subcooling-calculator/)
 - **15-Second Faceless Walkthrough (YouTube Short):** [https://www.youtube.com/shorts/GBZdfj1uS-U](https://www.youtube.com/shorts/GBZdfj1uS-U)

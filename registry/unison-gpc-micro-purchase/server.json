@@ -3,12 +3,12 @@
   "name": "io.github.oneandroid-max/unison-gpc-micro-purchase",
   "title": "Unison & Federal $15k GPC Micro-Purchase Margin Calculator",
   "description": "Calculate Unison 3.93% fees, Stripe GPC card buffers, FOB freight, and FAR 13.2 $15k margins.",
-  "websiteUrl": "https://secondforeman.com/bidradar/unison-gpc-margin-calculator/",
+  "websiteUrl": "https://secondforeman.com/bidradar/unison-gpc-margin-calculator/?ref=mcp-registry",
   "repository": {
     "url": "https://github.com/oneandroid-max/contextguard-mcp",
     "source": "github"
   },
-  "version": "1.7.0",
+  "version": "1.8.0",
   "remotes": [
     {
       "type": "streamable-http",
