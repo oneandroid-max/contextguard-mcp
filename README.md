@@ -74,7 +74,7 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 }
 ```
 
-### Exposed MCP Tools (`v1.6.0` — `14` Read-Only & Annotated Tools)
+### Exposed MCP Tools (`v1.6.1` — `14` Read-Only & Annotated Tools · `29` Active Official MCP Registry Servers)
 
 | Tool | What It Does |
 | --- | --- |
@@ -98,6 +98,7 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 ## Browser Workbench, Free Interactive Calculators/Scanners, Chrome MV3 & Pro Suite
 
 - **Official Chrome Web Store Extension (`ContextGuard v1.0.0`, 1-Click Install):** [https://chromewebstore.google.com/detail/chdlakehgngdamohjclpefafedagegom](https://chromewebstore.google.com/detail/chdlakehgngdamohjclpefafedagegom) · **Browser Workbench:** [https://secondforeman.com/contextguard/](https://secondforeman.com/contextguard/)
+- **Zero-Login DOJ `28 CFR §§ 35.201 / 35.204` Archived PDF & Undue-Burden Operational Triage Worksheet (`91 FR 20902`):** [https://secondforeman.com/bidradar/ada-title-ii-exceptions-undue-burden-worksheet/](https://secondforeman.com/bidradar/ada-title-ii-exceptions-undue-burden-worksheet/)
 - **Zero-Upload European Accessibility Act (EAA) & `EN 301 549` (`v3.2.1` & `v4.1.1`) Web + PDF Auditor:** [https://secondforeman.com/bidradar/eaa-en-301-549-auditor/](https://secondforeman.com/bidradar/eaa-en-301-549-auditor/)
 - **Zero-Upload Fillable PDF AcroForm, XFA Lockout & VPAT 2.5 Readiness Auditor:** [https://secondforeman.com/bidradar/vpat-acroform-auditor/](https://secondforeman.com/bidradar/vpat-acroform-auditor/)
 - **Zero-Upload Browser & Remote ISO 14289-1 (`PDF/UA-1`) File Inspector:** [https://secondforeman.com/bidradar/pdf-ua-file-inspector/](https://secondforeman.com/bidradar/pdf-ua-file-inspector/)
