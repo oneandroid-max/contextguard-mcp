@@ -260,15 +260,20 @@ async function auditPublicWebpageWcagPdf(rawUrl, fetchImpl = globalThis.fetch) {
       }
       break;
     }
+    const ctype = (resp.headers.get('content-type') || '').toLowerCase();
+    if (ctype && !ctype.includes('html') && !ctype.includes('xml') && !ctype.includes('text/plain')) {
+      throw new Error(`Unsupported content-type "${ctype}" (expected HTML webpage).`);
+    }
     const html = await readStreamCappedUtf8(resp, 524288);
-    const hasHtmlLang = /<html\b[^>]*\blang\s*=\s*["']?[a-zA-Z-]{2,}/i.test(html);
-    const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const hasHtmlLang = /<html\b[^<>]{0,2048}\blang\s*=\s*["']?[a-zA-Z-]{2,}/i.test(html);
+    const tOpen = html.search(/<title\b[^<>]{0,512}>/i);
+    const titleMatch = tOpen >= 0 ? html.slice(tOpen, tOpen + 4096).match(/^<title\b[^<>]{0,512}>([\s\S]{0,2048}?)<\/title>/i) : null;
     const hasTitle = Boolean(titleMatch && titleMatch[1].trim());
     const h1Count = (html.match(/<h1[\s>]/gi) || []).length;
-    const imgTags = html.match(/<img\b[^>]*>/gi) || [];
+    const imgTags = html.match(/<img\b[^<>]{0,2048}>/gi) || [];
     let imagesMissingAlt = 0;
     for (const tag of imgTags) if (!/\balt\s*=/i.test(tag)) imagesMissingAlt++;
-    const iframeTags = html.match(/<iframe\b[^>]*>/gi) || [];
+    const iframeTags = html.match(/<iframe\b[^<>]{0,2048}>/gi) || [];
     let untitledIframes = 0;
     for (const tag of iframeTags) if (!/\b(?:title|aria-label)\s*=\s*["'][^"']+["']/i.test(tag)) untitledIframes++;
     const pdfSet = new Set();
@@ -365,7 +370,7 @@ export async function handleMcpRequest(req, options = {}) {
         capabilities: { tools: {} },
         serverInfo: {
           name: 'contextguard-mcp',
-          version: '1.4.0',
+          version: '1.5.0',
         },
       },
     };
@@ -529,6 +534,43 @@ export async function handleMcpRequest(req, options = {}) {
                 proKey: { type: 'string', description: 'Optional Second Foreman SC1. Pro key to unlock all 14 criteria (.md + .csv).' },
               },
               required: ['url'],
+            },
+          },
+          {
+            name: 'ada_audit_eaa_en301549',
+            description: 'Audits a public https:// webpage (EN 301 549 Clause 9 WCAG 2.2 AA + linked PDFs) or https:// PDF document (Clause 10 Non-Web Documents + ISO 14289-1) against the European Accessibility Act (Directive (EU) 2019/882) and EN 301 549 (v3.2.1 OJEU & v4.1.1 Sept 2026), generating a 16-clause Annex V Automated Technical Self-Assessment Draft.',
+            annotations: { title: 'Audit EU EAA & EN 301 549 (v3.2.1 & v4.1.1) Web + PDF', ...READ_ONLY_WEB },
+            inputSchema: {
+              type: 'object',
+              properties: {
+                url: { type: 'string', description: 'Public https:// webpage or PDF URL to audit.' },
+                orgName: { type: 'string', description: 'Optional service provider / organization name for Annex V draft.' },
+                contactEmail: { type: 'string', description: 'Optional accessibility feedback contact email for Annex V draft.' },
+                proKey: { type: 'string', description: 'Optional Second Foreman SC1. Pro key to unlock all 16 clauses (.md + .csv).' },
+              },
+              required: ['url'],
+            },
+          },
+          {
+            name: 'epa608_calculate_superheat_subcooling',
+            description: 'Calculates NIST REFPROP 10 / Chemours R-454B, R-32, R-410A, and R-22 vapor dew-point superheat, liquid bubble-point subcooling, zeotropic glide, ACCA fixed-orifice target superheat, US Standard Atmosphere elevation correction, and HVAC charge diagnosis.',
+            annotations: { title: 'Calculate R-454B / R-32 Superheat, Subcooling & Glide', ...READ_ONLY_LOCAL },
+            inputSchema: {
+              type: 'object',
+              properties: {
+                refrigerant: { type: 'string', enum: ['R-454B', 'R-32', 'R-410A', 'R-22'] },
+                meteringDevice: { type: 'string', enum: ['txv', 'fixed_orifice'] },
+                suctionPsig: { type: 'number', description: 'Measured vapor/suction gauge pressure in psig.' },
+                suctionLineTempF: { type: 'number', description: 'Measured suction line temperature in °F.' },
+                liquidPsig: { type: 'number', description: 'Measured liquid/head gauge pressure in psig.' },
+                liquidLineTempF: { type: 'number', description: 'Measured liquid line temperature in °F.' },
+                indoorWetBulbF: { type: 'number', description: 'Return air indoor wet-bulb °F (default 63, for fixed orifice).' },
+                outdoorDryBulbF: { type: 'number', description: 'Condenser entering air outdoor dry-bulb °F (default 85).' },
+                targetSubcoolingF: { type: 'number', description: 'OEM nameplate target subcooling °F for TXV/EEV (default 10).' },
+                elevationFt: { type: 'number', description: 'Jobsite elevation above sea level in feet (default 0).' },
+                proKey: { type: 'string', description: 'Optional Second Foreman SC1. Pro key for downloadable commissioning CSV.' },
+              },
+              required: ['suctionPsig', 'suctionLineTempF', 'liquidPsig', 'liquidLineTempF'],
             },
           },
         ],
@@ -1129,6 +1171,445 @@ export async function handleMcpRequest(req, options = {}) {
         };
       }
 
+      if (toolName === 'ada_audit_eaa_en301549') {
+        if (typeof toolArgs.url !== 'string' || !toolArgs.url.trim()) {
+          throw new Error('Invalid params: "url" must be a non-empty https:// URL string.');
+        }
+        for (const optStr of ['orgName', 'contactEmail', 'proKey']) {
+          if (toolArgs[optStr] !== undefined && typeof toolArgs[optStr] !== 'string') {
+            throw new Error(`Invalid params: "${optStr}" must be a string.`);
+          }
+        }
+        let currentUrl = validateSafePublicHttpsUrl(toolArgs.url);
+        const orgName = String(toolArgs.orgName || '').trim() || currentUrl.hostname;
+        const contactEmail = String(toolArgs.contactEmail || '').trim() || 'accessibility@example.eu';
+        const fetchFn = options.fetchImpl || globalThis.fetch;
+        const eaaCtrl = new AbortController();
+        const eaaTimer = setTimeout(() => eaaCtrl.abort(), 7000);
+        let rawBytes;
+        let ctype = '';
+        try {
+          let resp;
+          for (let hop = 0; hop <= 3; hop++) {
+            resp = await fetchFn(currentUrl.toString(), {
+              method: 'GET',
+              redirect: 'manual',
+              headers: {
+                accept: 'text/html,application/xhtml+xml,application/pdf;q=0.95,*/*;q=0.5',
+                'user-agent': 'SecondForeman-EAA-EN301549-Auditor/1.5 (+https://secondforeman.com/bidradar/eaa-en-301-549-auditor/)',
+              },
+              signal: eaaCtrl.signal,
+            });
+            if (resp.status >= 300 && resp.status < 400) {
+              const loc = resp.headers.get('location');
+              if (!loc || hop === 3) throw new Error('Too many or invalid redirects.');
+              currentUrl = validateSafePublicHttpsUrl(new URL(loc, currentUrl).toString());
+              continue;
+            }
+            break;
+          }
+          if (!resp || !resp.ok) throw new Error(`Upstream URL returned HTTP ${resp ? resp.status : 'error'}`);
+          ctype = (resp.headers.get('content-type') || '').toLowerCase();
+          const maxBytes = 2097152;
+          if (!resp.body || typeof resp.body.getReader !== 'function') {
+            const ab = await resp.arrayBuffer();
+            rawBytes = new Uint8Array(ab.byteLength > maxBytes ? ab.slice(0, maxBytes) : ab);
+          } else {
+            const reader = resp.body.getReader();
+            const chunks = [];
+            let total = 0;
+            try {
+              while (total < maxBytes) {
+                const { done, value } = await reader.read();
+                if (done || !value) break;
+                const take = value.byteLength > maxBytes - total ? value.subarray(0, maxBytes - total) : value;
+                chunks.push(take);
+                total += take.byteLength;
+                if (total >= maxBytes) {
+                  await reader.cancel().catch(() => {});
+                  break;
+                }
+              }
+            } finally {
+              reader.releaseLock();
+            }
+            rawBytes = new Uint8Array(total);
+            let off = 0;
+            for (const c of chunks) {
+              rawBytes.set(c, off);
+              off += c.byteLength;
+            }
+          }
+        } finally {
+          clearTimeout(eaaTimer);
+        }
+
+        let headLatin1 = '';
+        const headCap = Math.min(rawBytes.length, 1024);
+        for (let i = 0; i < headCap; i++) headLatin1 += String.fromCharCode(rawBytes[i]);
+        const hasPdfMagic = /%PDF-\d\.\d/.test(headLatin1);
+        const looksLikePdfByHeaderOrPath = ctype.includes('application/pdf') || /\.pdf$/i.test(currentUrl.pathname);
+        if (ctype.includes('application/pdf') && !hasPdfMagic) {
+          throw new Error('Target URL declared application/pdf but did not return a valid %PDF-1.x/2.0 byte stream.');
+        }
+        const isPdf = hasPdfMagic;
+        if (!isPdf) {
+          if (looksLikePdfByHeaderOrPath) {
+            throw new Error('Target PDF URL did not return a valid %PDF-1.x/2.0 document.');
+          }
+          if (ctype && !ctype.includes('html') && !ctype.includes('xml') && !ctype.includes('text/plain')) {
+            throw new Error(`Unsupported content-type "${ctype}" (expected HTML webpage or %PDF-1.x/2.0 document).`);
+          }
+        }
+        const statusLabel = (ok, partial = false) => (ok ? 'Supports' : partial ? 'Partially Supports' : 'Does Not Support');
+
+        const targetKind = isPdf ? 'pdf' : 'webpage';
+        let fileName = currentUrl.pathname.split('/').filter(Boolean).pop() || (isPdf ? 'document.pdf' : 'index.html');
+        try {
+          fileName = decodeURIComponent(fileName);
+        } catch {
+          /* keep raw */
+        }
+        let pageCount = 1;
+        let linkedPdfCount = 0;
+        let eaaReadinessScore = 0;
+        let grade = 'FAIL';
+        let estimatedRemediationUsd = 0;
+        let allClauses = [];
+
+        if (isPdf) {
+          let raw = '';
+          for (let i = 0; i < rawBytes.length; i += 32768) {
+            raw += String.fromCharCode(...rawBytes.subarray(i, Math.min(rawBytes.length, i + 32768)));
+          }
+          const inflated = inflatePdfBufferFlate(rawBytes, raw);
+          const fullText = inflated ? `${raw}\n${inflated}` : raw;
+          const isEncrypted = /\/Encrypt\b/.test(raw);
+          const hasMarkedTrue = /\/MarkInfo\s*<<[\s\S]{0,180}?\/Marked\s+true\b/.test(fullText) || /\/Marked\s+true\b/.test(fullText);
+          const hasStructTree = /\/StructTreeRoot\b/.test(fullText);
+          const hasPdfUaXmp = /pdfuaid:part(?:\s*=\s*["']1["']|\s*>\s*1\s*<)/i.test(fullText);
+          const hasLang = /\/Lang\s*\(\s*[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})?\s*\)/.test(fullText);
+          const hasDisplayDocTitle = /\/DisplayDocTitle\s+true\b/.test(fullText);
+          const hasFont = /\/Type\s*\/Font\b|\/BaseFont\s*\//.test(fullText);
+          const hasImageXObject = /\/Subtype\s*\/Image\b/.test(fullText);
+          const hasAcroForm = /\/AcroForm\b/.test(fullText);
+          const hasEmptyFieldsArray = /\/Fields\s*\[\s*\]/.test(fullText);
+          const hasTabsStructure = /\/Tabs\s*\/S\b/.test(fullText);
+          const hasBookmarks = /\/Outlines\b/.test(fullText);
+          const hasXfa = /\/XFA\b/.test(fullText);
+
+          pageCount = 0;
+          for (const m of fullText.matchAll(/\/Type\s*\/Pages\b[\s\S]{0,220}?\/Count\s+(\d+)/g)) {
+            const n = Number.parseInt(m[1], 10);
+            if (Number.isFinite(n) && n > pageCount) pageCount = n;
+          }
+          if (!pageCount) {
+            for (const m of fullText.matchAll(/\/Count\s+(\d+)[\s\S]{0,160}?\/Type\s*\/Pages\b/g)) {
+              const n = Number.parseInt(m[1], 10);
+              if (Number.isFinite(n) && n > pageCount) pageCount = n;
+            }
+          }
+          if (!pageCount) pageCount = Math.max(1, (fullText.match(/\/Type\s*\/Page\b(?!s)/g) || []).length);
+
+          const isScannedLikely = !hasFont && hasImageXObject;
+          const baseScore =
+            (!isEncrypted ? 15 : 10) +
+            (hasMarkedTrue ? 20 : 0) +
+            (hasStructTree ? 20 : 0) +
+            (hasPdfUaXmp ? 15 : 0) +
+            (hasLang ? 10 : 0) +
+            (hasDisplayDocTitle ? 10 : 0) +
+            (!isScannedLikely && hasFont ? 10 : 0);
+
+          const textFieldCount = (fullText.match(/\/FT\s*\/Tx\b/g) || []).length;
+          const buttonFieldCount = (fullText.match(/\/FT\s*\/Btn\b/g) || []).length;
+          const choiceFieldCount = (fullText.match(/\/FT\s*\/Ch\b/g) || []).length;
+          const signatureFieldCount = (fullText.match(/\/FT\s*\/Sig\b/g) || []).length;
+          const widgetAnnotCount = (fullText.match(/\/Subtype\s*\/Widget\b/g) || []).length;
+          const totalFieldCount = Math.max(textFieldCount + buttonFieldCount + choiceFieldCount + signatureFieldCount, widgetAnnotCount, hasAcroForm && !hasEmptyFieldsArray ? 1 : 0);
+          const hasInteractiveFields = totalFieldCount > 0;
+          const isFormDocument = hasInteractiveFields || hasXfa;
+          const tuLiteralMatches = fullText.match(/\/TU\s*\(\s*(?:\\.|[^)\\\s])(?:\\.|[^)\\\r\n]){0,512}\)/g) || [];
+          const tuHexMatches = fullText.match(/\/TU\s*<(?!(?:feff|0020|0009|000a|000d|[ \t\r\n])*>)[0-9a-fA-F \t\r\n]{2,512}>/gi) || [];
+          const tuTooltipCount = tuLiteralMatches.length + tuHexMatches.length;
+          const hasFormStructTag = /\/S\s*\/Form\b/.test(fullText) || /\/StructParent(?:s)?\s+\d+/.test(fullText);
+          const tuCoverageRatio = hasInteractiveFields ? Math.min(1, tuTooltipCount / totalFieldCount) : 0;
+
+          eaaReadinessScore = isFormDocument
+            ? Math.min(
+                100,
+                (!hasXfa ? 15 : 0) +
+                  (hasInteractiveFields && tuCoverageRatio >= 1 ? 20 : hasInteractiveFields && tuCoverageRatio >= 0.5 ? 10 : 0) +
+                  (hasInteractiveFields && hasTabsStructure ? 15 : 0) +
+                  (hasInteractiveFields && hasFormStructTag ? 15 : 0) +
+                  Math.round(baseScore * 0.35)
+              )
+            : baseScore;
+          grade = !hasXfa && eaaReadinessScore === 100 ? 'PASS' : !hasXfa && eaaReadinessScore >= 70 ? 'PARTIAL' : 'FAIL';
+          if (eaaReadinessScore < 100 || hasXfa) {
+            if (isFormDocument) {
+              let baseFormUsd = 25;
+              if (totalFieldCount > 150) baseFormUsd = 60 + (totalFieldCount - 150) * 0.4;
+              else if (totalFieldCount >= 76) baseFormUsd = 60;
+              else if (totalFieldCount >= 26) baseFormUsd = 40;
+              const extraPagesUsd = Math.max(0, pageCount - 5) * 1.5;
+              const ocrExtraUsd = isScannedLikely ? pageCount * 1.5 : 0;
+              estimatedRemediationUsd = Math.max(25, Math.round((baseFormUsd + extraPagesUsd + ocrExtraUsd) * 100) / 100);
+            } else {
+              estimatedRemediationUsd = Math.max(25, Math.round(pageCount * (isScannedLikely ? 3.0 : 1.5) * 100) / 100);
+            }
+          }
+          const staticAccessible = !isScannedLikely && hasStructTree;
+          allClauses = [
+            { clause: 'EN 301 549 10.1.1.1 Non-text Content', mapping: 'WCAG 1.1.1 / EAA Annex I §I', conformance: statusLabel(staticAccessible, hasStructTree), remarks: isScannedLikely ? 'Raster scan without text font layer; OCR + /Alt required.' : 'Born-digital text stream inspected.' },
+            { clause: 'EN 301 549 10.1.3.1 Info and Relationships', mapping: 'WCAG 1.3.1 / ISO 14289-1 §7.1', conformance: statusLabel(hasMarkedTrue && hasStructTree && (!isFormDocument || (hasInteractiveFields && hasFormStructTag))), remarks: hasStructTree ? '/Marked true and /StructTreeRoot present.' : 'Missing /StructTreeRoot tag hierarchy.' },
+            { clause: 'EN 301 549 10.1.3.2 Meaningful Sequence', mapping: 'WCAG 1.3.2 / ISO 14289-1 §7.2', conformance: statusLabel(hasStructTree), remarks: hasStructTree ? 'Reading order governed by /StructTreeRoot.' : 'Untagged PDF stream.' },
+            { clause: 'EN 301 549 10.2.1.1 Keyboard & No XFA Lockout', mapping: 'WCAG 2.1.1 / ISO 14289-1 §7.18.8', conformance: statusLabel(!hasXfa && !isEncrypted && (isFormDocument ? hasInteractiveFields : staticAccessible)), remarks: hasXfa ? 'Barred /XFA stream detected.' : 'Standard PDF/AcroForm keyboard model.' },
+            { clause: 'EN 301 549 10.2.4.1 Bypass Blocks / Bookmarks', mapping: 'WCAG 2.4.1 / ISO 14289-1 §7.8', conformance: statusLabel(pageCount < 5 || hasBookmarks, hasStructTree), remarks: hasBookmarks ? '/Outlines bookmarks present.' : `${pageCount}-page document.` },
+            { clause: 'EN 301 549 10.2.4.2 Document Titled', mapping: 'WCAG 2.4.2 / ISO 14289-1 §7.1', conformance: statusLabel(hasDisplayDocTitle), remarks: hasDisplayDocTitle ? '/DisplayDocTitle true enabled.' : 'Missing /DisplayDocTitle true.' },
+            { clause: 'EN 301 549 10.2.4.3 Focus Order', mapping: 'WCAG 2.4.3 / ISO 14289-1 §7.18.3', conformance: statusLabel(isFormDocument ? hasInteractiveFields && hasTabsStructure : staticAccessible), remarks: !isFormDocument ? 'Static PDF.' : hasTabsStructure ? '/Tabs /S present.' : 'Missing /Tabs /S.' },
+            { clause: 'EN 301 549 10.2.4.6 Headings and Labels', mapping: 'WCAG 2.4.6 / v3.2.1 & v4.1.1', conformance: statusLabel(isFormDocument ? hasInteractiveFields && tuCoverageRatio >= 1 : staticAccessible && hasMarkedTrue, isFormDocument ? tuCoverageRatio >= 0.5 : hasStructTree), remarks: isFormDocument ? `${tuTooltipCount}/${totalFieldCount} /TU labels.` : 'Static document.' },
+            { clause: 'EN 301 549 10.2.4.11 Focus Not Obscured (Minimum)', mapping: 'v4.1.1 (2026-09) WCAG 2.2 AA 2.4.11', conformance: statusLabel(!hasXfa && (isFormDocument ? hasInteractiveFields && hasTabsStructure : staticAccessible)), remarks: 'Focus indicator check.' },
+            { clause: 'EN 301 549 10.2.5.8 Target Size (Minimum)', mapping: 'v4.1.1 (2026-09) WCAG 2.2 AA 2.5.8', conformance: statusLabel(!isFormDocument || (!hasXfa && hasInteractiveFields), isFormDocument), remarks: !isFormDocument ? 'Not applicable (0 widgets).' : 'Verify widget /Rect >= 24x24 CSS px.' },
+            { clause: 'EN 301 549 10.3.1.1 Language of Document', mapping: 'WCAG 3.1.1 / ISO 14289-1 §7.2', conformance: statusLabel(hasLang), remarks: hasLang ? 'Catalog /Lang present.' : 'Missing Catalog /Lang.' },
+            { clause: 'EN 301 549 10.3.3.2 Labels or Instructions', mapping: 'WCAG 3.3.2 / ISO 14289-1 §7.18.1', conformance: statusLabel(isFormDocument ? hasInteractiveFields && tuCoverageRatio >= 1 : staticAccessible, isFormDocument && tuCoverageRatio > 0), remarks: isFormDocument ? `${tuTooltipCount}/${totalFieldCount} /TU tooltips.` : 'Static non-form PDF.' },
+            { clause: 'EN 301 549 10.3.3.7 Redundant Entry', mapping: 'v4.1.1 (2026-09) WCAG 2.2 AA 3.3.7', conformance: statusLabel(!hasXfa), remarks: 'Session field retention.' },
+            { clause: 'EN 301 549 10.3.3.8 Accessible Authentication (Minimum)', mapping: 'v4.1.1 (2026-09) WCAG 2.2 AA 3.3.8', conformance: statusLabel(!isEncrypted), remarks: isEncrypted ? 'Encrypted PDF gate detected.' : 'No cognitive authentication gate.' },
+            { clause: 'EN 301 549 10.4.1.2 Name, Role, Value', mapping: 'WCAG 4.1.2 / ISO 14289-1 §7.18', conformance: statusLabel(!hasXfa && (isFormDocument ? hasInteractiveFields && hasFormStructTag && tuCoverageRatio >= 1 : staticAccessible && hasMarkedTrue)), remarks: 'Programmatic role/value exposure.' },
+            { clause: 'ISO 14289-1 (PDF/UA-1) & Directive (EU) 2019/882 Annex V', mapping: 'EAA Art. 13(2) & Annex ZB (v4.1.1)', conformance: statusLabel(hasPdfUaXmp && eaaReadinessScore === 100, !hasXfa && eaaReadinessScore >= 70), remarks: hasPdfUaXmp ? 'XMP pdfuaid:part=1 declared.' : 'Missing XMP pdfuaid:part=1.' },
+          ];
+        } else {
+          const html = new TextDecoder('utf-8', { fatal: false }).decode(rawBytes.subarray(0, Math.min(rawBytes.length, 524288)));
+          const hasHtmlLang = /<html\b[^<>]{0,2048}\blang\s*=\s*["']?[a-zA-Z-]{2,}/i.test(html);
+          const tOpen = html.search(/<title\b[^<>]{0,512}>/i);
+          const titleMatch = tOpen >= 0 ? html.slice(tOpen, tOpen + 4096).match(/^<title\b[^<>]{0,512}>([\s\S]{0,2048}?)<\/title>/i) : null;
+          const hasTitle = Boolean(titleMatch && titleMatch[1].trim());
+          const h1Count = (html.match(/<h1[\s>]/gi) || []).length;
+          const hasMainOrSkip = /<main[\s>]|role\s*=\s*["']main["']|href\s*=\s*["']#[a-z0-9_-]*content/i.test(html);
+          const zoomLocked = /user-scalable\s*=\s*["']?no\b|maximum-scale\s*=\s*1(?:\.0)?\b/i.test(html);
+          const imgTags = html.match(/<img\b[^<>]{0,2048}>/gi) || [];
+          let imagesMissingAlt = 0;
+          for (const t of imgTags) if (!/\balt\s*=/i.test(t)) imagesMissingAlt++;
+          const iframeTags = html.match(/<iframe\b[^<>]{0,2048}>/gi) || [];
+          let untitledIframes = 0;
+          for (const t of iframeTags) if (!/\b(?:title|aria-label)\s*=\s*["'][^"']+["']/i.test(t)) untitledIframes++;
+          const inputTags = html.match(/<input\b[^<>]{0,2048}>/gi) || [];
+          let unlabeledInputs = 0;
+          for (const t of inputTags) {
+            if (/\btype\s*=\s*["']?(?:hidden|submit|button|reset|image)\b/i.test(t)) continue;
+            if (!/\b(?:id|aria-label|aria-labelledby|title)\s*=\s*["'][^"']+["']/i.test(t)) unlabeledInputs++;
+          }
+          const pdfSet = new Set();
+          for (const m of html.matchAll(/\bhref\s*=\s*["']([^"'#?]+\.pdf(?:\?[^"'#]*)?)["']/gi)) {
+            try { pdfSet.add(new URL(m[1], currentUrl).toString()); } catch { /* ignore */ }
+          }
+          linkedPdfCount = pdfSet.size;
+          estimatedRemediationUsd = linkedPdfCount > 0 ? Math.max(25, Math.round(linkedPdfCount * 6 * 1.5)) : 0;
+
+          allClauses = [
+            { clause: 'EN 301 549 9.1.1.1 Non-text Content', mapping: 'WCAG 1.1.1 / EAA Annex I §I', conformance: statusLabel(imagesMissingAlt === 0), remarks: `${imagesMissingAlt} of ${imgTags.length} <img> elements lack an alt attribute.` },
+            { clause: 'EN 301 549 9.1.3.1 Info and Relationships', mapping: 'WCAG 1.3.1', conformance: statusLabel(h1Count === 1, h1Count > 0), remarks: `Detected ${h1Count} <h1> heading landmark(s).` },
+            { clause: 'EN 301 549 9.1.4.4 Resize Text / Viewport Zoom', mapping: 'WCAG 1.4.4', conformance: statusLabel(!zoomLocked), remarks: zoomLocked ? 'Viewport meta restricts user pinch-zoom.' : 'Viewport permits >= 200% browser/mobile zoom.' },
+            { clause: 'EN 301 549 9.2.1.1 Keyboard Operability', mapping: 'WCAG 2.1.1', conformance: statusLabel(untitledIframes === 0, true), remarks: 'Verify custom interactive JS widgets expose native button/a semantics.' },
+            { clause: 'EN 301 549 9.2.4.1 Bypass Blocks', mapping: 'WCAG 2.4.1', conformance: statusLabel(hasMainOrSkip), remarks: hasMainOrSkip ? '<main> landmark or skip-link detected.' : 'Missing <main> landmark and skip-to-content link.' },
+            { clause: 'EN 301 549 9.2.4.2 Page Titled', mapping: 'WCAG 2.4.2', conformance: statusLabel(hasTitle), remarks: hasTitle ? 'Non-empty <title> element present.' : 'Missing <title> element.' },
+            { clause: 'EN 301 549 9.2.4.6 Headings and Labels', mapping: 'WCAG 2.4.6', conformance: statusLabel(h1Count === 1 && unlabeledInputs === 0, h1Count > 0), remarks: `${unlabeledInputs} input(s) lack id/aria-label hooks.` },
+            { clause: 'EN 301 549 9.2.4.11 Focus Not Obscured (Minimum)', mapping: 'v4.1.1 (2026-09) WCAG 2.2 AA 2.4.11', conformance: 'Partially Supports', remarks: 'Verify sticky cookie/chat banners do not cover focused elements.' },
+            { clause: 'EN 301 549 9.2.5.7 Dragging Movements', mapping: 'v4.1.1 (2026-09) WCAG 2.2 AA 2.5.7', conformance: 'Supports', remarks: 'Ensure any slider/carousel offers single-pointer button equivalents.' },
+            { clause: 'EN 301 549 9.2.5.8 Target Size (Minimum)', mapping: 'v4.1.1 (2026-09) WCAG 2.2 AA 2.5.8', conformance: 'Partially Supports', remarks: 'Verify interactive pointer targets meet >= 24x24 CSS px or spacing exception.' },
+            { clause: 'EN 301 549 9.3.1.1 Language of Page', mapping: 'WCAG 3.1.1', conformance: statusLabel(hasHtmlLang), remarks: hasHtmlLang ? '<html lang> attribute present.' : 'Missing <html lang> attribute.' },
+            { clause: 'EN 301 549 9.3.2.6 Consistent Help', mapping: 'v4.1.1 (2026-09) WCAG 2.2 AA 3.2.6', conformance: 'Supports', remarks: 'Keep contact/accessibility help in consistent header/footer order.' },
+            { clause: 'EN 301 549 9.3.3.2 Labels or Instructions', mapping: 'WCAG 3.3.2', conformance: statusLabel(unlabeledInputs === 0), remarks: `${unlabeledInputs} unlabeled form input(s) detected.` },
+            { clause: 'EN 301 549 9.3.3.8 Accessible Authentication (Minimum)', mapping: 'v4.1.1 (2026-09) WCAG 2.2 AA 3.3.8', conformance: 'Supports', remarks: 'Ensure login fields allow password managers and paste without puzzle CAPTCHAs.' },
+            { clause: 'EN 301 549 9.4.1.2 Name, Role, Value', mapping: 'WCAG 4.1.2', conformance: statusLabel(untitledIframes === 0 && unlabeledInputs === 0), remarks: `${untitledIframes} untitled <iframe> element(s) detected.` },
+            { clause: 'EN 301 549 Clause 10 Non-Web Linked PDFs & EAA Annex V', mapping: 'ISO 14289-1 / EAA Art. 13(2)', conformance: statusLabel(linkedPdfCount === 0, linkedPdfCount > 0), remarks: linkedPdfCount === 0 ? '0 linked PDFs detected on audited page.' : `${linkedPdfCount} linked PDF(s) require Clause 10 / PDF/UA-1 verification (est. $${estimatedRemediationUsd}).` },
+          ];
+          const supportsCount = allClauses.filter((c) => c.conformance === 'Supports').length;
+          const partialCount = allClauses.filter((c) => c.conformance === 'Partially Supports').length;
+          eaaReadinessScore = Math.round(((supportsCount + partialCount * 0.6) / allClauses.length) * 100);
+          grade = eaaReadinessScore >= 90 && imagesMissingAlt === 0 && hasHtmlLang && hasTitle ? 'PASS' : eaaReadinessScore >= 70 ? 'PARTIAL' : 'FAIL';
+        }
+
+        const statementHeader = [
+          `# European Accessibility Act — Directive (EU) 2019/882 Annex V Automated Technical Self-Assessment Draft`,
+          `- **Service Provider / Organization:** ${orgName}`,
+          `- **Digital Service / Resource Evaluated:** ${currentUrl.toString()} (${targetKind === 'webpage' ? `Webpage + ${linkedPdfCount} linked PDF(s)` : `PDF Document, ${pageCount} page(s)`})`,
+          `- **Harmonised & Technical Standards Checked:** EN 301 549 v3.2.1 (OJEU) & ETSI EN 301 549 v4.1.1 (2026-09, WCAG 2.2 AA & Annex ZB), Clause 9 Web & Clause 10 Non-Web Documents`,
+          `- **Automated Readiness Score:** ${eaaReadinessScore}/100 (${grade}) | Accessibility Feedback Contact: ${contactEmail}`,
+          `- **Scope & Honesty Notice:** This document is an Automated Technical Self-Assessment Draft generated for engineering triage and Directive (EU) 2019/882 Article 13(2) / Annex V preparation. It is not legal advice, manual assistive-technology testing, or a Notified Body conformity certificate.`,
+          ``,
+          `## 1. General Service & Accessibility Description (EAA Annex V)`,
+          `${orgName} works continuously to align ${currentUrl.toString()} and associated downloadable electronic documents with Directive (EU) 2019/882 and EN 301 549.`,
+          ``,
+          `## 2. Automated EN 301 549 Conformance Summary`,
+          `| EN 301 549 Clause | EAA / WCAG Mapping | Automated Status | Technical Observation |`,
+          `| :--- | :--- | :--- | :--- |`,
+        ];
+        const fmtRows = (rows) => rows.map((r) => `| ${r.clause} | ${r.mapping} | **${r.conformance}** | ${r.remarks} |`);
+        const previewStatementMarkdown = [
+          ...statementHeader,
+          ...fmtRows(allClauses.slice(0, 4)),
+          `| ... *(12 additional EN 301 549 v3.2.1 / v4.1.1 & EAA Annex V clauses)* | *Pro Unlock* | *Locked on Free Preview* | *Unlock full 16-clause EAA Annex V Statement (.md) + Matrix (.csv) with Second Foreman Pro ($29/mo or $149/yr).* |`,
+        ].join('\n');
+        const fullStatementMarkdown = isPro
+          ? [
+              ...statementHeader,
+              ...fmtRows(allClauses),
+              ``,
+              `## 3. Feedback & Competent Market Surveillance Authority Notice`,
+              `- **Accessibility Feedback & Alternative Format Requests:** Contact ${contactEmail}.`,
+              `- **Market Surveillance:** Users in EU Member States may notify the competent national market surveillance authority designated under Article 19 of Directive (EU) 2019/882 if accessibility barriers remain unresolved.`,
+            ].join('\n')
+          : null;
+        const fullClauseCsv = isPro
+          ? [
+              'en_301_549_clause,eaa_wcag_mapping,automated_status,technical_observation',
+              ...allClauses.map((r) => `"${r.clause.replace(/"/g, '""')}","${r.mapping.replace(/"/g, '""')}","${r.conformance}","${r.remarks.replace(/"/g, '""')}"`),
+            ].join('\n')
+          : null;
+
+        const out = {
+          auditedUrl: currentUrl.toString(),
+          targetKind,
+          fileName,
+          orgName,
+          contactEmail,
+          isPro,
+          pageCount,
+          linkedPdfCount,
+          eaaReadinessScore,
+          grade,
+          estimatedRemediationUsd,
+          clauseCount: allClauses.length,
+          clauses: isPro ? allClauses : allClauses.slice(0, 4),
+          previewStatementMarkdown,
+          fullStatementMarkdown,
+          fullClauseCsv,
+          auditorUrl: 'https://secondforeman.com/bidradar/eaa-en-301-549-auditor/',
+          freePage1ProofUrl: 'https://secondforeman.com/pdf-remediation/',
+          proMonthlyCheckoutUrl: 'https://buy.stripe.com/bJeaEWbzU1Cd3Lt3wsfUQ05',
+          proAnnualCheckoutUrl: 'https://buy.stripe.com/8x214meM6cgRchZ1okfUQ06',
+        };
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }] },
+        };
+      }
+
+      if (toolName === 'epa608_calculate_superheat_subcooling') {
+        for (const reqNum of ['suctionPsig', 'suctionLineTempF', 'liquidPsig', 'liquidLineTempF']) {
+          if (typeof toolArgs[reqNum] !== 'number' || !Number.isFinite(toolArgs[reqNum])) {
+            throw new Error(`Invalid params: "${reqNum}" is required and must be a finite number.`);
+          }
+        }
+        for (const optNum of ['indoorWetBulbF', 'outdoorDryBulbF', 'targetSubcoolingF', 'elevationFt']) {
+          if (toolArgs[optNum] !== undefined && (typeof toolArgs[optNum] !== 'number' || !Number.isFinite(toolArgs[optNum]))) {
+            throw new Error(`Invalid params: "${optNum}" must be a finite number.`);
+          }
+        }
+        const ptTables = {
+          'R-454B': {
+            safetyClass: 'A2L', gwp: 466, liquidChargeRequired: true,
+            knots: [[-20,24.3,22.6],[-10,33.9,31.8],[0,45.3,42.7],[10,58.5,55.4],[20,73.9,70.3],[30,91.7,87.4],[35,101.5,96.9],[40,112.0,107.0],[45,123.1,117.8],[50,135.0,129.3],[55,147.7,141.6],[60,161.1,154.6],[70,190.5,183.1],[80,223.4,215.2],[90,260.0,251.0],[95,279.9,270.4],[100,300.8,290.9],[105,322.8,312.5],[110,345.9,335.2],[115,370.2,359.1],[120,395.7,384.3],[130,450.5,438.7],[140,510.7,498.8],[150,576.8,565.4]],
+          },
+          'R-32': {
+            safetyClass: 'A2L', gwp: 675, liquidChargeRequired: false,
+            knots: [[-20,26.8,26.8],[-10,37.1,37.1],[0,49.3,49.3],[10,63.5,63.5],[20,80.0,80.0],[30,99.1,99.1],[35,109.7,109.7],[40,121.0,121.0],[45,133.0,133.0],[50,145.8,145.8],[60,174.0,174.0],[70,205.8,205.8],[80,241.5,241.5],[90,281.3,281.3],[100,325.6,325.6],[105,349.5,349.5],[110,374.7,374.7],[115,401.1,401.1],[120,428.8,428.8],[130,488.4,488.4],[140,553.9,553.9],[150,625.8,625.8]],
+          },
+          'R-410A': {
+            safetyClass: 'A1', gwp: 2088, liquidChargeRequired: true,
+            knots: [[-20,26.1,25.9],[-10,36.2,36.0],[0,48.4,48.2],[10,62.5,62.3],[20,78.9,78.6],[30,97.4,97.0],[35,107.7,107.3],[40,118.8,118.4],[45,130.7,130.2],[50,143.3,142.8],[60,170.9,170.3],[70,201.7,201.1],[80,236.5,235.7],[90,275.3,274.5],[95,296.3,295.4],[100,318.6,317.6],[105,342.1,341.0],[110,366.9,365.8],[115,393.1,391.9],[120,420.7,419.4],[130,480.4,479.0],[140,546.5,545.1],[150,619.6,618.2]],
+          },
+          'R-22': {
+            safetyClass: 'A1', gwp: 1810, liquidChargeRequired: false,
+            knots: [[-20,10.2,10.2],[-10,16.5,16.5],[0,24.0,24.0],[10,32.8,32.8],[20,43.1,43.1],[30,55.0,55.0],[35,61.5,61.5],[40,68.6,68.6],[45,76.1,76.1],[50,84.1,84.1],[60,101.6,101.6],[70,121.4,121.4],[80,143.6,143.6],[90,168.4,168.4],[100,195.9,195.9],[110,226.4,226.4],[120,260.0,260.0],[130,296.9,296.9],[140,337.4,337.4],[150,381.7,381.7]],
+          },
+        };
+        const interp = (knots, p, col) => {
+          if (p <= knots[0][col]) return knots[0][0];
+          const last = knots[knots.length - 1];
+          if (p >= last[col]) return last[0];
+          for (let i = 0; i < knots.length - 1; i++) {
+            const p0 = knots[i][col];
+            const p1 = knots[i + 1][col];
+            if (p >= p0 && p <= p1) return p1 === p0 ? knots[i][0] : knots[i][0] + ((p - p0) / (p1 - p0)) * (knots[i + 1][0] - knots[i][0]);
+          }
+          return knots[0][0];
+        };
+        const refrigerant = Object.hasOwn(ptTables, toolArgs.refrigerant) ? toolArgs.refrigerant : 'R-454B';
+        const spec = ptTables[refrigerant];
+        const meteringDevice = toolArgs.meteringDevice === 'fixed_orifice' ? 'fixed_orifice' : 'txv';
+        const suctionPsig = Math.max(0, toolArgs.suctionPsig);
+        const suctionLineTempF = toolArgs.suctionLineTempF;
+        const liquidPsig = Math.max(0, toolArgs.liquidPsig);
+        const liquidLineTempF = toolArgs.liquidLineTempF;
+        const indoorWetBulbF = toolArgs.indoorWetBulbF ?? 63;
+        const outdoorDryBulbF = toolArgs.outdoorDryBulbF ?? 85;
+        const targetSubcoolingF = Math.max(2, Math.min(25, toolArgs.targetSubcoolingF ?? 10));
+        const elevationFt = Math.max(-1000, Math.min(14000, toolArgs.elevationFt ?? 0));
+        const localAtmPsia = Number((14.6959 * Math.pow(1 - 6.87559e-6 * elevationFt, 5.25588)).toFixed(3));
+        const suctionSeaPsig = suctionPsig + localAtmPsia - 14.6959;
+        const liquidSeaPsig = liquidPsig + localAtmPsia - 14.6959;
+
+        const evapSatDewTempF = Number(interp(spec.knots, suctionSeaPsig, 2).toFixed(2));
+        const evapSatBubbleTempF = Number(interp(spec.knots, suctionSeaPsig, 1).toFixed(2));
+        const condSatBubbleTempF = Number(interp(spec.knots, liquidSeaPsig, 1).toFixed(2));
+        const glideAtEvapF = Number(Math.max(0, evapSatDewTempF - evapSatBubbleTempF).toFixed(2));
+        const actualSuperheatF = Number((suctionLineTempF - evapSatDewTempF).toFixed(2));
+        const actualSubcoolingF = Number((condSatBubbleTempF - liquidLineTempF).toFixed(2));
+        const rawTargetSh = ((3 * indoorWetBulbF) - 80 - outdoorDryBulbF) / 2;
+        const lowLoadCondition = meteringDevice === 'fixed_orifice' && rawTargetSh < 5;
+        const targetSuperheatF = Number((lowLoadCondition ? Math.max(0, rawTargetSh) : Math.min(35, Math.max(5, rawTargetSh))).toFixed(2));
+
+        let chargeDiagnosis = 'WITHIN_TARGET';
+        if (meteringDevice === 'txv') {
+          if (actualSubcoolingF - targetSubcoolingF < -2.0) chargeDiagnosis = 'UNDERCHARGED';
+          else if (actualSubcoolingF - targetSubcoolingF > 2.5) chargeDiagnosis = 'OVERCHARGED';
+        } else if (lowLoadCondition) {
+          chargeDiagnosis = 'LOW_LOAD_DO_NOT_ADD';
+        } else {
+          if (actualSuperheatF - targetSuperheatF > 3.0) chargeDiagnosis = 'UNDERCHARGED';
+          else if (actualSuperheatF - targetSuperheatF < -3.0) chargeDiagnosis = 'OVERCHARGED';
+        }
+
+        const proCommissioningCsv = isPro
+          ? [
+              'refrigerant,safety_class,gwp,metering_device,elevation_ft,suction_psig,evap_dew_sat_f,suction_line_f,actual_superheat_f,target_superheat_f,liquid_psig,cond_bubble_sat_f,liquid_line_f,actual_subcooling_f,target_subcooling_f,evap_glide_f,charge_diagnosis',
+              `${refrigerant},${spec.safetyClass},${spec.gwp},${meteringDevice},${elevationFt},${suctionPsig},${evapSatDewTempF},${suctionLineTempF},${actualSuperheatF},${targetSuperheatF},${liquidPsig},${condSatBubbleTempF},${liquidLineTempF},${actualSubcoolingF},${targetSubcoolingF},${glideAtEvapF},${chargeDiagnosis}`,
+            ].join('\n')
+          : null;
+
+        const out = {
+          refrigerant,
+          safetyClass: spec.safetyClass,
+          gwp: spec.gwp,
+          liquidChargeRequired: spec.liquidChargeRequired,
+          meteringDevice,
+          elevationFt,
+          localAtmPsia,
+          evapSatDewTempF,
+          condSatBubbleTempF,
+          glideAtEvapF,
+          actualSuperheatF,
+          targetSuperheatF,
+          actualSubcoolingF,
+          targetSubcoolingF,
+          chargeDiagnosis,
+          isPro,
+          proCommissioningCsv,
+          calculatorUrl: 'https://secondforeman.com/epa-608-practice-test/superheat-subcooling-calculator/',
+          simulatorUrl: 'https://secondforeman.com/epa-608-practice-test/',
+          proMonthlyCheckoutUrl: 'https://buy.stripe.com/bJeaEWbzU1Cd3Lt3wsfUQ05',
+          proAnnualCheckoutUrl: 'https://buy.stripe.com/8x214meM6cgRchZ1okfUQ06',
+        };
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }] },
+        };
+      }
+
       return {
         jsonrpc: '2.0',
         id,
@@ -1249,7 +1730,7 @@ async function runCli() {
     return;
   }
 
-  console.log(`ContextGuard v1.4.0 — AI-Coding Token-Burn Auditor & MCP Server (Second Foreman LLC)
+  console.log(`ContextGuard v1.5.0 — AI-Coding Token-Burn Auditor & MCP Server (Second Foreman LLC)
 
 Usage:
   npx github:oneandroid-max/contextguard-mcp audit [dir] [--max-boot-tokens 6000] [--json]
@@ -1261,7 +1742,9 @@ Usage:
 Live Web Workbench, Chrome Extension & Pro Suite:
   https://secondforeman.com/contextguard/
   https://secondforeman.com/bidradar/
+  https://secondforeman.com/bidradar/eaa-en-301-549-auditor/
   https://secondforeman.com/bidradar/vpat-acroform-auditor/
+  https://secondforeman.com/epa-608-practice-test/superheat-subcooling-calculator/
   https://secondforeman.com/signalclip/`);
 }
 

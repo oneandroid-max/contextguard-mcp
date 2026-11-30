@@ -40,13 +40,13 @@ test('compileSlimArtifacts builds <5 KB START.md and compressWebDocument strips 
   assert.ok(!clip.markdown.includes('const x ='));
 });
 
-test('MCP JSON-RPC handler v1.4.0 answers initialize, tools/list (11 annotated tools), ADA/EPA/GovCon/PDF-UA/AcroForm-VPAT/Repo tools, and SSRF guards', async () => {
+test('MCP JSON-RPC handler v1.5.0 answers initialize, tools/list (13 annotated tools), ADA/EAA/EPA/HVAC/GovCon/PDF-UA/AcroForm-VPAT/Repo tools, and SSRF guards', async () => {
   const initRes = await handleMcpRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
   assert.equal(initRes.result.serverInfo.name, 'contextguard-mcp');
-  assert.equal(initRes.result.serverInfo.version, '1.4.0');
+  assert.equal(initRes.result.serverInfo.version, '1.5.0');
 
   const listRes = await handleMcpRequest({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
-  assert.equal(listRes.result.tools.length, 11);
+  assert.equal(listRes.result.tools.length, 13);
   for (const t of listRes.result.tools) {
     assert.equal(t.annotations?.readOnlyHint, true);
     assert.equal(t.annotations?.destructiveHint, false);
@@ -243,6 +243,118 @@ test('MCP JSON-RPC handler v1.4.0 answers initialize, tools/list (11 annotated t
   );
   const redosElapsed = performance.now() - tStart;
   assert.ok(redosElapsed < 30, `Expected non-backtracking /TU scan < 30ms on 38 unclosed backslashes, took ${redosElapsed.toFixed(1)}ms`);
+
+  // Tool #12: ada_audit_eaa_en301549 (SSRF block, %PDF-/Content-Type validation, linear HTML scan, Clause 9 webpage & Clause 10 80-field PDF pricing parity)
+  const ssrfEaa = await handleMcpRequest({
+    jsonrpc: '2.0',
+    id: 120,
+    method: 'tools/call',
+    params: { name: 'ada_audit_eaa_en301549', arguments: { url: 'https://127.0.0.1/internal.pdf' } },
+  });
+  assert.equal(ssrfEaa.error.code, -32602);
+
+  const fakePdfEaa = await handleMcpRequest(
+    { jsonrpc: '2.0', id: 121, method: 'tools/call', params: { name: 'ada_audit_eaa_en301549', arguments: { url: 'https://shop.example.eu/bad.pdf' } } },
+    { fetchImpl: async () => new Response('<html>404</html>', { status: 200, headers: { 'content-type': 'application/pdf' } }) }
+  );
+  assert.equal(fakePdfEaa.error.code, -32602);
+
+  const pngEaa = await handleMcpRequest(
+    { jsonrpc: '2.0', id: 122, method: 'tools/call', params: { name: 'ada_audit_eaa_en301549', arguments: { url: 'https://shop.example.eu/logo.png' } } },
+    { fetchImpl: async () => new Response(new Uint8Array([137, 80, 78, 71]), { status: 200, headers: { 'content-type': 'image/png' } }) }
+  );
+  assert.equal(pngEaa.error.code, -32602);
+
+  const webEaa = await handleMcpRequest(
+    {
+      jsonrpc: '2.0',
+      id: 123,
+      method: 'tools/call',
+      params: { name: 'ada_audit_eaa_en301549', arguments: { url: 'https://shop.example.eu/', orgName: 'Shop EU GmbH', contactEmail: 'a11y@shop.example.eu' } },
+    },
+    {
+      fetchImpl: async () =>
+        new Response(
+          '<!doctype html><html lang="en"><head><title>Shop EU</title><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><a href="#m">Skip</a><main id="m"><h1>Shop EU</h1><img src="/a.png" alt="Hero"><a href="/invoice.pdf">Invoice</a></main></body></html>',
+          { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } }
+        ),
+      isProOverride: true,
+    }
+  );
+  const webEaaJson = JSON.parse(webEaa.result.content[0].text);
+  assert.equal(webEaaJson.targetKind, 'webpage');
+  assert.equal(webEaaJson.clauses.length, 16);
+  assert.ok(webEaaJson.fullStatementMarkdown.includes('Directive (EU) 2019/882'));
+
+  const form80Fields = Array.from({ length: 80 }, (_, i) => `${20 + i} 0 obj << /FT /Tx /T (F_${i}) >> endobj`).join('\n');
+  const form80Pdf = `%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [20 0 R] >> >> endobj\n2 0 obj << /Type /Pages /Count 2 >> endobj\n5 0 obj << /Type /Font /BaseFont /Arial >> endobj\n${form80Fields}\n%%EOF`;
+  const pdfEaa80 = await handleMcpRequest(
+    { jsonrpc: '2.0', id: 124, method: 'tools/call', params: { name: 'ada_audit_eaa_en301549', arguments: { url: 'https://shop.example.eu/form80.pdf' } } },
+    { fetchImpl: async () => new Response(form80Pdf, { status: 200, headers: { 'content-type': 'application/pdf' } }) }
+  );
+  const pdfEaa80Json = JSON.parse(pdfEaa80.result.content[0].text);
+  assert.equal(pdfEaa80Json.targetKind, 'pdf');
+  assert.equal(pdfEaa80Json.estimatedRemediationUsd, 60, '76-150 field PDF form tier must quote $60');
+  assert.equal(pdfEaa80Json.clauses.length, 4);
+
+  const htmlFlood = '<img src="x" '.repeat(6000) + '<title>'.repeat(3000);
+  const tHtml = performance.now();
+  await handleMcpRequest(
+    { jsonrpc: '2.0', id: 125, method: 'tools/call', params: { name: 'ada_audit_eaa_en301549', arguments: { url: 'https://shop.example.eu/flood' } } },
+    { fetchImpl: async () => new Response(htmlFlood, { status: 200, headers: { 'content-type': 'text/html' } }) }
+  );
+  assert.ok(performance.now() - tHtml < 150, 'HTML tag scan must remain linear-time (<150ms)');
+
+  // Tool #13: epa608_calculate_superheat_subcooling (R-454B TXV glide & R-32 fixed-orifice ACCA target superheat)
+  const hvacTxv = await handleMcpRequest({
+    jsonrpc: '2.0',
+    id: 130,
+    method: 'tools/call',
+    params: {
+      name: 'epa608_calculate_superheat_subcooling',
+      arguments: {
+        refrigerant: 'R-454B',
+        meteringDevice: 'txv',
+        suctionPsig: 107.0,
+        suctionLineTempF: 52.0,
+        liquidPsig: 300.8,
+        liquidLineTempF: 90.0,
+        targetSubcoolingF: 10,
+      },
+    },
+  });
+  const hvacTxvJson = JSON.parse(hvacTxv.result.content[0].text);
+  assert.equal(hvacTxvJson.chargeDiagnosis, 'WITHIN_TARGET');
+  assert.equal(hvacTxvJson.safetyClass, 'A2L');
+  assert.equal(hvacTxvJson.liquidChargeRequired, true);
+  assert.ok(Math.abs(hvacTxvJson.actualSuperheatF - 12.0) <= 0.3);
+  assert.ok(Math.abs(hvacTxvJson.actualSubcoolingF - 10.0) <= 0.3);
+
+  const hvacFixed = await handleMcpRequest(
+    {
+      jsonrpc: '2.0',
+      id: 131,
+      method: 'tools/call',
+      params: {
+        name: 'epa608_calculate_superheat_subcooling',
+        arguments: {
+          refrigerant: 'R-32',
+          meteringDevice: 'fixed_orifice',
+          suctionPsig: 121.0,
+          suctionLineTempF: 58.0,
+          liquidPsig: 326.0,
+          liquidLineTempF: 92.0,
+          indoorWetBulbF: 64,
+          outdoorDryBulbF: 96,
+        },
+      },
+    },
+    { isProOverride: true }
+  );
+  const hvacFixedJson = JSON.parse(hvacFixed.result.content[0].text);
+  assert.equal(hvacFixedJson.targetSuperheatF, 8.0);
+  assert.equal(hvacFixedJson.chargeDiagnosis, 'UNDERCHARGED');
+  assert.ok(hvacFixedJson.proCommissioningCsv.includes('R-32'));
 });
 
 test('Ed25519 license verifier rejects malformed tokens cleanly', async () => {
