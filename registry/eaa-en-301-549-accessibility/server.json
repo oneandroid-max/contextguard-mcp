@@ -3,12 +3,12 @@
   "name": "io.github.oneandroid-max/eaa-en-301-549-accessibility",
   "title": "European Accessibility Act (EAA) & EN 301 549 Auditor",
   "description": "Audit webpages & PDFs for EU EAA Directive 2019/882, EN 301 549 v4.1.1 & Annex V statements.",
-  "websiteUrl": "https://secondforeman.com/bidradar/eaa-en-301-549-auditor/",
+  "websiteUrl": "https://secondforeman.com/bidradar/eaa-en-301-549-auditor/?ref=mcp-registry",
   "repository": {
     "url": "https://github.com/oneandroid-max/contextguard-mcp",
     "source": "github"
   },
-  "version": "1.7.0",
+  "version": "1.8.0",
   "remotes": [
     {
       "type": "streamable-http",

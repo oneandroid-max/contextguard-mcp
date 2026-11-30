@@ -40,13 +40,13 @@ test('compileSlimArtifacts builds <5 KB START.md and compressWebDocument strips 
   assert.ok(!clip.markdown.includes('const x ='));
 });
 
-test('MCP JSON-RPC handler v1.7.0 answers initialize, tools/list (15 annotated tools), ADA/PDAA-VADSIR/28-CFR-35/EAA/EPA/HVAC/GovCon/PDF-UA/AcroForm-VPAT/Repo tools, and SSRF guards', async () => {
+test('MCP JSON-RPC handler v1.8.0 answers initialize, tools/list (16 annotated tools), ADA/PDAA-VADSIR/28-CFR-35/EAA/EPA/HVAC/A2L/GovCon/PDF-UA/AcroForm-VPAT/Repo tools, and SSRF guards', async () => {
   const initRes = await handleMcpRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
   assert.equal(initRes.result.serverInfo.name, 'contextguard-mcp');
-  assert.equal(initRes.result.serverInfo.version, '1.7.0');
+  assert.equal(initRes.result.serverInfo.version, '1.8.0');
 
   const listRes = await handleMcpRequest({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
-  assert.equal(listRes.result.tools.length, 15);
+  assert.equal(listRes.result.tools.length, 16);
   for (const t of listRes.result.tools) {
     assert.equal(t.annotations?.readOnlyHint, true);
     assert.equal(t.annotations?.destructiveHint, false);
@@ -554,6 +554,88 @@ test('MCP JSON-RPC handler v1.7.0 answers initialize, tools/list (15 annotated t
     });
     assert.equal(errRes.error.code, -32602);
   }
+
+  // Tool #16: epa608_calculate_a2l_room_charge_limit (free zoning damper trap + Pro .md/.csv + -32602 validation)
+  const a2lTrapRes = await handleMcpRequest({
+    jsonrpc: '2.0',
+    id: 160,
+    method: 'tools/call',
+    params: {
+      name: 'epa608_calculate_a2l_room_charge_limit',
+      arguments: {
+        projectOrSiteName: 'Zone Trap RTU',
+        refrigerant: 'R-454B',
+        systemType: 'ducted',
+        factoryChargeLb: 14,
+        totalLineSetFt: 55,
+        factoryPrechargeFt: 15,
+        extraOzPerFt: 0.6,
+        conditionedAreaFt2: 1800,
+        smallestZoneAreaFt2: 150,
+        hasRdsInstalled: true,
+        actualMitigationCfm: 600,
+        hasZoneDampers: true,
+        rdsOpensAllZoneDampers: false,
+      },
+    },
+  });
+  const a2lTrapJson = JSON.parse(a2lTrapRes.result.content[0].text);
+  assert.equal(a2lTrapJson.totalSystemChargeLb, 15.5);
+  assert.equal(a2lTrapJson.complianceStatus, 'FAIL');
+  assert.ok(a2lTrapJson.blockingFailures.some((f) => f.includes('ZONING DAMPER TRAP')));
+  assert.equal(a2lTrapJson.checks.length, 3);
+  assert.equal(a2lTrapJson.fullChecklistMarkdown, null);
+  assert.equal(a2lTrapJson.fullScheduleCsv, null);
+
+  const a2lProRes = await handleMcpRequest(
+    {
+      jsonrpc: '2.0',
+      id: 161,
+      method: 'tools/call',
+      params: {
+        name: 'epa608_calculate_a2l_room_charge_limit',
+        arguments: {
+          projectOrSiteName: '=Denver Unit | 4B',
+          refrigerant: 'R-454B',
+          systemType: 'ducted',
+          factoryChargeLb: 10,
+          totalLineSetFt: 35,
+          factoryPrechargeFt: 15,
+          extraOzPerFt: 0.6,
+          elevationFt: 5280,
+          conditionedAreaFt2: 1400,
+          smallestZoneAreaFt2: 300,
+          hasRdsInstalled: true,
+          actualMitigationCfm: 450,
+          hasZoneDampers: true,
+          rdsOpensAllZoneDampers: true,
+        },
+      },
+    },
+    { isProOverride: true }
+  );
+  const a2lProJson = JSON.parse(a2lProRes.result.content[0].text);
+  assert.equal(a2lProJson.complianceStatus, 'PASS');
+  assert.ok(a2lProJson.altitudeAdjustmentFactor > 1.1);
+  assert.equal(a2lProJson.checks.length, 8);
+  assert.ok(a2lProJson.fullChecklistMarkdown.includes('\\| 4B'));
+  assert.ok(a2lProJson.fullScheduleCsv.includes('"\'=Denver Unit | 4B"'));
+  assert.equal(a2lProJson.workbenchUrl, 'https://secondforeman.com/epa-608-practice-test/a2l-charge-limit-calculator/');
+
+  for (const [badId, badArgs] of [
+    [162, { refrigerant: 'R-410A' }],
+    [163, { refrigerant: 'R-454B', systemType: 'hydronic' }],
+    [164, { refrigerant: 'R-454B', factoryChargeLb: -2 }],
+    [165, { refrigerant: 'R-454B', hasRdsInstalled: 'yes' }],
+  ]) {
+    const errRes = await handleMcpRequest({
+      jsonrpc: '2.0',
+      id: badId,
+      method: 'tools/call',
+      params: { name: 'epa608_calculate_a2l_room_charge_limit', arguments: badArgs },
+    });
+    assert.equal(errRes.error.code, -32602);
+  }
 });
 
 test('Ed25519 license verifier rejects malformed tokens cleanly', async () => {
@@ -578,6 +660,7 @@ test('All 27 OIDC MCP Registry descriptors meet Official MCP Registry schema bou
     'texas-dir-pdaa-state-vpat',
     'european-accessibility-act-eu',
     'bidclip-608pass-pro-suite',
+    'epa608-a2l-hvac',
   ]) {
     assert.ok(dirs.includes(must), `missing registry/${must}`);
   }
@@ -586,23 +669,29 @@ test('All 27 OIDC MCP Registry descriptors meet Official MCP Registry schema bou
     assert.equal(spec.name, `io.github.oneandroid-max/${dir}`);
     assert.ok(spec.name.length <= 64, `${spec.name} exceeds 64 chars`);
     assert.ok(spec.description.length <= 100, `${spec.name} description exceeds 100 chars`);
-    assert.equal(spec.version, '1.7.0', `${spec.name} version must be 1.7.0`);
+    assert.equal(spec.version, '1.8.0', `${spec.name} version must be 1.8.0`);
     assert.ok(spec.websiteUrl.startsWith('https://secondforeman.com/'));
+    assert.ok(spec.websiteUrl.endsWith('/?ref=mcp-registry'), `${spec.name} websiteUrl must carry ?ref=mcp-registry`);
     assert.equal(spec.remotes[0].url, 'https://secondforeman.com/api/mcp');
   }
   const spec28 = JSON.parse(fs.readFileSync(path.join(regDir, '28-cfr-35-undue-burden-archived-pdf', 'server.json'), 'utf8'));
-  assert.equal(spec28.websiteUrl, 'https://secondforeman.com/bidradar/ada-title-ii-exceptions-undue-burden-worksheet/');
+  assert.equal(spec28.websiteUrl, 'https://secondforeman.com/bidradar/ada-title-ii-exceptions-undue-burden-worksheet/?ref=mcp-registry');
   const specTx = JSON.parse(fs.readFileSync(path.join(regDir, 'texas-dir-pdaa-state-vpat', 'server.json'), 'utf8'));
-  assert.equal(specTx.websiteUrl, 'https://secondforeman.com/bidradar/state-procurement-pdaa-vadsir-scorer/');
+  assert.equal(specTx.websiteUrl, 'https://secondforeman.com/bidradar/state-procurement-pdaa-vadsir-scorer/?ref=mcp-registry');
+  const specA2l = JSON.parse(fs.readFileSync(path.join(regDir, 'epa608-a2l-hvac', 'server.json'), 'utf8'));
+  assert.equal(specA2l.websiteUrl, 'https://secondforeman.com/epa-608-practice-test/a2l-charge-limit-calculator/?ref=mcp-registry');
   const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
   const rootSrv = JSON.parse(fs.readFileSync(path.join(repoRoot, 'server.json'), 'utf8'));
-  assert.equal(pkg.version, '1.7.0');
-  assert.equal(rootSrv.version, '1.7.0');
+  assert.equal(pkg.version, '1.8.0');
+  assert.equal(rootSrv.version, '1.8.0');
+  assert.equal(rootSrv.websiteUrl, 'https://secondforeman.com/contextguard/?ref=mcp-registry');
   const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
   assert.ok(readme.includes('https://chromewebstore.google.com/detail/chdlakehgngdamohjclpefafedagegom'));
   assert.ok(readme.includes('https://chromewebstore.google.com/detail/gmoeoooobgmecpnikopanmilbebjdphf'));
   assert.ok(readme.includes('https://secondforeman.com/bidradar/ada-title-ii-exceptions-undue-burden-worksheet/'));
   assert.ok(readme.includes('https://secondforeman.com/bidradar/state-procurement-pdaa-vadsir-scorer/'));
+  assert.ok(readme.includes('https://secondforeman.com/epa-608-practice-test/a2l-charge-limit-calculator/'));
   assert.ok(readme.includes('ada_triage_28cfr35_exceptions'));
   assert.ok(readme.includes('ada_score_state_procurement_pdaa'));
+  assert.ok(readme.includes('epa608_calculate_a2l_room_charge_limit'));
 });

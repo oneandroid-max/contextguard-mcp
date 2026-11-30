@@ -3,12 +3,12 @@
   "name": "io.github.oneandroid-max/vpat-2-5-acr-wcag-2-1-auditor",
   "title": "ITI VPAT 2.5, ACR & WCAG 2.1/2.2 PDF Form Readiness Auditor",
   "description": "Audit fillable PDF AcroForms, XFA lockouts & WCAG 2.1/2.2 AA to draft 14-row ITI VPAT 2.5 ACRs.",
-  "websiteUrl": "https://secondforeman.com/bidradar/vpat-acroform-auditor/",
+  "websiteUrl": "https://secondforeman.com/bidradar/vpat-acroform-auditor/?ref=mcp-registry",
   "repository": {
     "url": "https://github.com/oneandroid-max/contextguard-mcp",
     "source": "github"
   },
-  "version": "1.7.0",
+  "version": "1.8.0",
   "remotes": [
     {
       "type": "streamable-http",

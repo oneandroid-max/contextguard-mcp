@@ -3,12 +3,12 @@
   "name": "io.github.oneandroid-max/cursorrules-token-burn",
   "title": "Cursorrules & AGENTS.md Token-Burn Calculator & Slimmer",
   "description": "Audit .cursorrules & AGENTS.md token burn and compile <5KB START.md boot cards to save 60-85%.",
-  "websiteUrl": "https://secondforeman.com/contextguard/token-burn-calculator/",
+  "websiteUrl": "https://secondforeman.com/contextguard/token-burn-calculator/?ref=mcp-registry",
   "repository": {
     "url": "https://github.com/oneandroid-max/contextguard-mcp",
     "source": "github"
   },
-  "version": "1.7.0",
+  "version": "1.8.0",
   "remotes": [
     {
       "type": "streamable-http",

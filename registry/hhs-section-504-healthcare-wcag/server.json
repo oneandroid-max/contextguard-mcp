@@ -3,12 +3,12 @@
   "name": "io.github.oneandroid-max/hhs-section-504-healthcare-wcag",
   "title": "HHS Section 504 (91 FR 25496) Healthcare PDF & WCAG Auditor",
   "description": "Audit healthcare websites & patient PDF forms for May 2027 HHS Section 504 & WCAG 2.1 AA.",
-  "websiteUrl": "https://secondforeman.com/bidradar/vpat-acroform-auditor/",
+  "websiteUrl": "https://secondforeman.com/bidradar/vpat-acroform-auditor/?ref=mcp-registry",
   "repository": {
     "url": "https://github.com/oneandroid-max/contextguard-mcp",
     "source": "github"
   },
-  "version": "1.7.0",
+  "version": "1.8.0",
   "remotes": [
     {
       "type": "streamable-http",

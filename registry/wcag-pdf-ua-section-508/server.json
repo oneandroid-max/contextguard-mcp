@@ -3,12 +3,12 @@
   "name": "io.github.oneandroid-max/wcag-pdf-ua-section-508",
   "title": "WCAG 2.2 AA, PDF/UA-1 & Section 508 Accessibility Auditor",
   "description": "Audit public webpages for WCAG 2.2 AA & linked PDFs; estimate ADA Title II PDF/UA-1 budgets.",
-  "websiteUrl": "https://secondforeman.com/pdf-remediation/",
+  "websiteUrl": "https://secondforeman.com/pdf-remediation/?ref=mcp-registry",
   "repository": {
     "url": "https://github.com/oneandroid-max/contextguard-mcp",
     "source": "github"
   },
-  "version": "1.7.0",
+  "version": "1.8.0",
   "remotes": [
     {
       "type": "streamable-http",

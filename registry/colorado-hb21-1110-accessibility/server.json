@@ -3,12 +3,12 @@
   "name": "io.github.oneandroid-max/colorado-hb21-1110-accessibility",
   "title": "Colorado HB21-1110 & ADA Title II PDF/Web Accessibility MCP",
   "description": "Audit public websites, PDFs, and AcroForms for Colorado HB21-1110 & DOJ ADA Title II.",
-  "websiteUrl": "https://secondforeman.com/bidradar/vpat-acroform-auditor/",
+  "websiteUrl": "https://secondforeman.com/bidradar/vpat-acroform-auditor/?ref=mcp-registry",
   "repository": {
     "url": "https://github.com/oneandroid-max/contextguard-mcp",
     "source": "github"
   },
-  "version": "1.7.0",
+  "version": "1.8.0",
   "remotes": [
     {
       "type": "streamable-http",
