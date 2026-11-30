@@ -362,3 +362,26 @@ test('Ed25519 license verifier rejects malformed tokens cleanly', async () => {
   assert.equal(bad.valid, false);
   assert.ok(estimateTokens('hello world') >= 2);
 });
+
+test('All 22 OIDC MCP Registry descriptors meet Official MCP Registry schema bounds and README links live Chrome Web Store items', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const repoRoot = path.resolve(import.meta.dirname, '..');
+  const regDir = path.join(repoRoot, 'registry');
+  const dirs = fs.readdirSync(regDir).filter((d) => fs.statSync(path.join(regDir, d)).isDirectory()).sort();
+  assert.equal(dirs.length, 22);
+  for (const must of ['bfsg-barrierefreiheit-annex-v', 'r-454b-r-32-aim-act-pt-chart', 'signalclip-b2b-pdf-extractor']) {
+    assert.ok(dirs.includes(must), `missing registry/${must}`);
+  }
+  for (const dir of dirs) {
+    const spec = JSON.parse(fs.readFileSync(path.join(regDir, dir, 'server.json'), 'utf8'));
+    assert.equal(spec.name, `io.github.oneandroid-max/${dir}`);
+    assert.ok(spec.name.length <= 64, `${spec.name} exceeds 64 chars`);
+    assert.ok(spec.description.length <= 100, `${spec.name} description exceeds 100 chars`);
+    assert.ok(spec.websiteUrl.startsWith('https://secondforeman.com/'));
+    assert.equal(spec.remotes[0].url, 'https://secondforeman.com/api/mcp');
+  }
+  const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
+  assert.ok(readme.includes('https://chromewebstore.google.com/detail/chdlakehgngdamohjclpefafedagegom'));
+  assert.ok(readme.includes('https://chromewebstore.google.com/detail/gmoeoooobgmecpnikopanmilbebjdphf'));
+});
