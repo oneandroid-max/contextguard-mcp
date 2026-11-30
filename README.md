@@ -5,6 +5,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)](./LICENSE)
 [![Node.js >= 20](https://img.shields.io/badge/Node-%3E%3D20.0.0-brightgreen.svg)](https://nodejs.org)
 [![Live Web Workbench](https://img.shields.io/badge/Web_Workbench-secondforeman.com%2Fcontextguard-0b1220)](https://secondforeman.com/contextguard/)
+[![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-com.secondforeman%2Fcontextguard-1d4ed8)](https://registry.modelcontextprotocol.io/v0.1/servers?search=com.secondforeman)
+[![15s YouTube Demo](https://img.shields.io/badge/YouTube_Short-15s_Demo-dc2626)](https://www.youtube.com/shorts/GBZdfj1uS-U)
+[![Verified on TrustMRR](https://img.shields.io/badge/TrustMRR-Stripe_Verified-059669)](https://trustmrr.com/startup/second-foreman-llc)
 
 When an AI coding session loads an oversized `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, historical plan doc, or unignored lockfile on boot — or re-reads the same files after compaction — **40%–80% of the context window is already consumed before tool call #1**. Within 10–15 minutes of tool calls, compaction fires again, breaking prompt-cache continuity and multiplying input token costs by **5x–7x**.
 
@@ -79,7 +82,9 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 
 ## Browser Workbench, Chrome MV3 Side Panel & Pro Suite
 
-- **Interactive Browser Workbench & Chrome Extension Download:** [https://secondforeman.com/contextguard/](https://secondforeman.com/contextguard/)
+- **Interactive Browser Workbench & Chrome Extension Download (`ID: chdlakehgngdamohjclpefafedagegom`):** [https://secondforeman.com/contextguard/](https://secondforeman.com/contextguard/)
+- **15-Second Faceless Walkthrough (YouTube Short):** [https://www.youtube.com/shorts/GBZdfj1uS-U](https://www.youtube.com/shorts/GBZdfj1uS-U)
+- **Stripe-Verified Publisher Profile (`TrustMRR`):** [https://trustmrr.com/startup/second-foreman-llc](https://trustmrr.com/startup/second-foreman-llc)
 - **BidRadar — Self-Serve B2B Public-Bid, RFQ & ADA Compliance Lead Alerts:** [https://secondforeman.com/bidradar/](https://secondforeman.com/bidradar/)
 - **SignalClip — B2B Directory, Table, Bulk PDF & Buyer-Signal Extractor (Chrome MV3):** [https://secondforeman.com/signalclip/](https://secondforeman.com/signalclip/)
 - **ADA Title II & ISO 14289-1 (`PDF/UA-1`) GitHub Action:** [oneandroid-max/pdf-ua-audit-action](https://github.com/oneandroid-max/pdf-ua-audit-action)
