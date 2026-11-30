@@ -36,7 +36,7 @@ jobs:
           chmod +x /usr/local/bin/mcp-publisher
           mcp-publisher --version
 
-      - name: Validate all 6 MCP Registry descriptors
+      - name: Validate all 9 MCP Registry descriptors
         run: |
           for dir in registry/*; do
             echo "Validating $dir..."

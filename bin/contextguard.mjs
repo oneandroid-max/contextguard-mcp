@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
+import zlib from 'node:zlib';
 import {
   auditContextBundle,
   compileSlimArtifacts,
@@ -314,7 +315,7 @@ export async function handleMcpRequest(req, options = {}) {
         capabilities: { tools: {} },
         serverInfo: {
           name: 'contextguard-mcp',
-          version: '1.2.0',
+          version: '1.3.0',
         },
       },
     };
@@ -440,6 +441,30 @@ export async function handleMcpRequest(req, options = {}) {
                 minProfitUsd: { type: 'number', description: 'Minimum net profit floor in USD (default 1500).' },
               },
               required: ['sellerBidUsd', 'supplierCogsUsd'],
+            },
+          },
+          {
+            name: 'ada_inspect_public_pdf_ua',
+            description: 'Inspects a public https:// PDF (and /FlateDecode object streams) against ISO 14289-1 (PDF/UA-1), WCAG 2.1 AA, and 28 CFR Part 35 (/Marked true, /StructTreeRoot, pdfuaid:part=1, /Lang, /DisplayDocTitle, scanned OCR vs digital fonts).',
+            annotations: { title: 'Inspect Public PDF for ISO 14289-1 (PDF/UA-1)', ...READ_ONLY_WEB },
+            inputSchema: {
+              type: 'object',
+              properties: {
+                url: { type: 'string', description: 'Public https:// PDF URL.' },
+              },
+              required: ['url'],
+            },
+          },
+          {
+            name: 'contextguard_scan_public_repo',
+            description: 'Scans a public GitHub owner/repo for CLAUDE.md, AGENTS.md, .cursorrules, and copilot-instructions.md token burn and hidden bidi Unicode prompt-injection risks.',
+            annotations: { title: 'Scan Public GitHub Repo for Token Burn & Unicode', ...READ_ONLY_WEB },
+            inputSchema: {
+              type: 'object',
+              properties: {
+                repo: { type: 'string', description: 'Public GitHub owner/repo slug.' },
+              },
+              required: ['repo'],
             },
           },
         ],
@@ -588,6 +613,212 @@ export async function handleMcpRequest(req, options = {}) {
           fitsOklahomaPcard25k: buyerAwardTotalUsd <= 25000,
           passesProfitFloor: netProfitUsd >= minProfit && netMarginPct >= targetMargin,
           calculatorUrl: 'https://secondforeman.com/bidradar/unison-gpc-margin-calculator/',
+        };
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }] },
+        };
+      }
+
+      if (toolName === 'ada_inspect_public_pdf_ua') {
+        let currentUrl = validateSafePublicHttpsUrl(toolArgs.url);
+        const fetchFn = options.fetchImpl || globalThis.fetch;
+        const pdfCtrl = new AbortController();
+        const pdfTimer = setTimeout(() => pdfCtrl.abort(), 6000);
+        let bytes;
+        try {
+          let resp;
+          for (let hop = 0; hop <= 3; hop++) {
+            resp = await fetchFn(currentUrl.toString(), {
+              method: 'GET',
+              redirect: 'manual',
+              headers: {
+                accept: 'application/pdf,*/*;q=0.8',
+                'user-agent': 'SecondForeman-PDFUA-Inspector/1.3 (+https://secondforeman.com/bidradar/pdf-ua-file-inspector/)',
+              },
+              signal: pdfCtrl.signal,
+            });
+            if (resp.status >= 300 && resp.status < 400) {
+              const loc = resp.headers.get('location');
+              if (!loc || hop === 3) throw new Error('Too many or invalid redirects.');
+              currentUrl = validateSafePublicHttpsUrl(new URL(loc, currentUrl).toString());
+              continue;
+            }
+            break;
+          }
+          if (!resp || !resp.ok) throw new Error(`Upstream PDF returned HTTP ${resp ? resp.status : 'error'}`);
+
+          const maxPdfBytes = 2097152;
+          if (!resp.body || typeof resp.body.getReader !== 'function') {
+            const ab = await resp.arrayBuffer();
+            bytes = new Uint8Array(ab.byteLength > maxPdfBytes ? ab.slice(0, maxPdfBytes) : ab);
+          } else {
+            const reader = resp.body.getReader();
+            const chunks = [];
+            let total = 0;
+            try {
+              while (total < maxPdfBytes) {
+                const { done, value } = await reader.read();
+                if (done || !value) break;
+                const take = value.byteLength > maxPdfBytes - total ? value.subarray(0, maxPdfBytes - total) : value;
+                chunks.push(take);
+                total += take.byteLength;
+                if (total >= maxPdfBytes) {
+                  await reader.cancel().catch(() => {});
+                  break;
+                }
+              }
+            } finally {
+              reader.releaseLock();
+            }
+            bytes = new Uint8Array(total);
+            let off = 0;
+            for (const c of chunks) {
+              bytes.set(c, off);
+              off += c.byteLength;
+            }
+          }
+        } finally {
+          clearTimeout(pdfTimer);
+        }
+
+        let raw = '';
+        for (let i = 0; i < bytes.length; i += 32768) {
+          raw += String.fromCharCode(...bytes.subarray(i, Math.min(bytes.length, i + 32768)));
+        }
+        const mVer = raw.slice(0, 1024).match(/%PDF-(\d\.\d)/);
+        if (!mVer) throw new Error('Target URL is not a valid PDF document.');
+
+        let inflated = '';
+        const flateRe = /<<([\s\S]{1,600}?)>>\s*stream(?:\r\n|\n)/g;
+        let fm;
+        let fCount = 0;
+        let fBytes = 0;
+        while ((fm = flateRe.exec(raw)) && fCount < 64 && fBytes < 1572864) {
+          if (!/\/FlateDecode\b/.test(fm[1])) continue;
+          const sStart = flateRe.lastIndex;
+          const sEnd = raw.indexOf('endstream', sStart);
+          if (sEnd < 0 || sEnd - sStart > 1048576) continue;
+          let slice = bytes.subarray(sStart, sEnd);
+          if (slice.length >= 2 && slice[slice.length - 2] === 13 && slice[slice.length - 1] === 10) {
+            slice = slice.subarray(0, slice.length - 2);
+          } else if (slice.length >= 1 && (slice[slice.length - 1] === 10 || slice[slice.length - 1] === 13)) {
+            slice = slice.subarray(0, slice.length - 1);
+          }
+          if (!slice.length) continue;
+          fCount++;
+          try {
+            const outBuf = zlib.inflateSync(slice, { maxOutputLength: 262144 });
+            fBytes += outBuf.byteLength;
+            inflated += '\n' + outBuf.toString('latin1');
+          } catch {
+            /* ignore malformed stream */
+          }
+        }
+        const fullText = inflated ? `${raw}\n${inflated}` : raw;
+
+        const isEncrypted = /\/Encrypt\b/.test(raw);
+        const hasMarkedTrue = /\/Marked\s+true\b/.test(fullText);
+        const hasStructTree = /\/StructTreeRoot\b/.test(fullText);
+        const hasPdfUaXmp = /pdfuaid:part(?:\s*=\s*["']1["']|\s*>\s*1\s*<)/i.test(fullText);
+        const hasLang = /\/Lang\s*\(\s*[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})?\s*\)/.test(fullText);
+        const hasDisplayDocTitle = /\/DisplayDocTitle\s+true\b/.test(fullText);
+        const hasFont = /\/Type\s*\/Font\b|\/BaseFont\s*\//.test(fullText);
+        const hasImageXObject = /\/Subtype\s*\/Image\b/.test(fullText);
+        const isScannedLikely = !hasFont && hasImageXObject;
+        let pageCount = 0;
+        for (const m of fullText.matchAll(/\/Type\s*\/Pages\b[\s\S]{0,220}?\/Count\s+(\d+)/g)) {
+          const n = Number.parseInt(m[1], 10);
+          if (Number.isFinite(n) && n > pageCount) pageCount = n;
+        }
+        if (!pageCount) {
+          for (const m of fullText.matchAll(/\/Count\s+(\d+)[\s\S]{0,160}?\/Type\s*\/Pages\b/g)) {
+            const n = Number.parseInt(m[1], 10);
+            if (Number.isFinite(n) && n > pageCount) pageCount = n;
+          }
+        }
+        if (!pageCount) pageCount = Math.max(1, (fullText.match(/\/Type\s*\/Page\b(?!s)/g) || []).length);
+        const pdfUaScore =
+          (!isEncrypted ? 15 : 10) +
+          (hasMarkedTrue ? 20 : 0) +
+          (hasStructTree ? 20 : 0) +
+          (hasPdfUaXmp ? 15 : 0) +
+          (hasLang ? 10 : 0) +
+          (hasDisplayDocTitle ? 10 : 0) +
+          (!isScannedLikely && hasFont ? 10 : 0);
+        const out = {
+          auditedUrl: currentUrl.toString(),
+          pdfVersion: mVer[1],
+          pageCount,
+          pdfUaScore,
+          isScannedLikely,
+          hasMarkedTrue,
+          hasStructTree,
+          hasPdfUaXmp,
+          hasLang,
+          hasDisplayDocTitle,
+          estimatedRemediationUsd: pdfUaScore === 100 ? 0 : Math.round(pageCount * (isScannedLikely ? 3.0 : 1.5) * 100) / 100,
+          inspectorUrl: 'https://secondforeman.com/bidradar/pdf-ua-file-inspector/',
+        };
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }] },
+        };
+      }
+
+      if (toolName === 'contextguard_scan_public_repo') {
+        const cleanRepo = String(toolArgs.repo || '')
+          .trim()
+          .replace(/^https?:\/\/github\.com\//i, '')
+          .replace(/\/+$/, '')
+          .replace(/\.git$/i, '');
+        const parts = cleanRepo.split('/');
+        if (
+          parts.length !== 2 ||
+          !/^[A-Za-z0-9_.-]{1,100}$/.test(parts[0]) ||
+          !/^[A-Za-z0-9_.-]{1,100}$/.test(parts[1]) ||
+          parts[0] === '.' || parts[0] === '..' || parts[1] === '.' || parts[1] === '..'
+        ) {
+          throw new Error('Invalid params: "repo" must match strict owner/repo syntax.');
+        }
+        const candidatePaths = ['AGENTS.md', 'CLAUDE.md', '.cursorrules', '.windsurfrules', '.clinerules', '.github/copilot-instructions.md'];
+        const fetchFn = options.fetchImpl || globalThis.fetch;
+        const filesFound = [];
+        let unicodeAlertCount = 0;
+        const repoCtrl = new AbortController();
+        const repoTimer = setTimeout(() => repoCtrl.abort(), 6000);
+        try {
+          await Promise.all(
+            candidatePaths.map(async (relPath) => {
+              const rawUrl = `https://raw.githubusercontent.com/${parts[0]}/${parts[1]}/HEAD/${relPath}`;
+              try {
+                const r = await fetchFn(rawUrl, { method: 'GET', redirect: 'manual', signal: repoCtrl.signal });
+                if (r && r.status === 200) {
+                  const txt = await readStreamCappedUtf8(r, 262144);
+                  const bytes = Buffer.byteLength(txt, 'utf8');
+                  const bodyNoBom = txt.startsWith('\uFEFF') ? txt.slice(1) : txt;
+                  const bidi = bodyNoBom.match(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g);
+                  const alerts = bidi ? bidi.length : 0;
+                  unicodeAlertCount += alerts;
+                  filesFound.push({ path: relPath, bytes, unicodeAlerts: alerts });
+                }
+              } catch {
+                /* ignore */
+              }
+            })
+          );
+        } finally {
+          clearTimeout(repoTimer);
+        }
+        filesFound.sort((a, b) => a.path.localeCompare(b.path));
+        const out = {
+          repo: cleanRepo,
+          filesFound,
+          totalBytes: filesFound.reduce((s, f) => s + f.bytes, 0),
+          unicodeAlertCount,
+          scannerUrl: 'https://secondforeman.com/contextguard/repo-scanner/',
         };
         return {
           jsonrpc: '2.0',

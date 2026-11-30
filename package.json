@@ -1,7 +1,7 @@
 {
   "name": "contextguard-mcp",
-  "version": "1.2.0",
-  "description": "Zero-dependency CLI & Model Context Protocol (MCP) server to audit AI-coding token burn, compile <5 KB START.md boot cards, audit WCAG 2.2 AA & PDF/UA-1 compliance, calculate Unison & $15k GPC margins, and calculate EPA 608 A2L leak rates.",
+  "version": "1.3.0",
+  "description": "Zero-dependency CLI & Model Context Protocol (MCP) server to audit AI-coding token burn, scan GitHub repos, compile <5 KB START.md boot cards, inspect ISO 14289-1 (PDF/UA-1) & WCAG 2.2 AA compliance, calculate Unison & $15k GPC margins, and calculate EPA 608 A2L leak rates.",
   "type": "module",
   "bin": {
     "contextguard": "./bin/contextguard.mjs",
@@ -21,14 +21,18 @@
     "mcp-server",
     "model-context-protocol",
     "claude-code",
+    "claude-md",
     "cursor",
     "codex",
     "token-optimization",
     "context-compaction",
     "wcag",
     "pdf-ua",
+    "ada-title-ii",
     "section-508",
     "epa-608",
+    "r-454b",
+    "refrigerant",
     "bidradar",
     "government-rfp"
   ],
