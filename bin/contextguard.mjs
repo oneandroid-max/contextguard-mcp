@@ -130,6 +130,7 @@ function estimateAdaPdfRemediation(args = {}) {
     freePage1ProofUrl: 'https://secondforeman.com/pdf-remediation/',
     calculatorUrl: 'https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/',
     exceptionsWorkbenchUrl: 'https://secondforeman.com/bidradar/ada-title-ii-exceptions-undue-burden-worksheet/',
+    stateProcurementWorkbenchUrl: 'https://secondforeman.com/bidradar/state-procurement-pdaa-vadsir-scorer/',
     proMonthlyCheckoutUrl: 'https://buy.stripe.com/bJeaEWbzU1Cd3Lt3wsfUQ05',
     proAnnualCheckoutUrl: 'https://buy.stripe.com/8x214meM6cgRchZ1okfUQ06',
   };
@@ -468,6 +469,297 @@ function triageAda28Cfr35Exceptions(args = {}, { isPro = false } = {}) {
   };
 }
 
+function scoreStateProcurementPdaa(args = {}, { isPro = false } = {}) {
+  const validStates = ['TX_DIR', 'WA_USER_01', 'VA_HB2541', 'CO_HB21_1110', 'MULTI_STATE'];
+  if (typeof args.targetState !== 'string' || !validStates.includes(args.targetState)) {
+    throw new Error(`Invalid params: "targetState" must be one of ${validStates.join(', ')}.`);
+  }
+  const validWcag = ['wcag22_aa', 'wcag21_aa', 'untested'];
+  if (
+    args.wcagTargetTested !== undefined &&
+    (typeof args.wcagTargetTested !== 'string' || !validWcag.includes(args.wcagTargetTested))
+  ) {
+    throw new Error(`Invalid params: "wcagTargetTested" must be one of ${validWcag.join(', ')}.`);
+  }
+  if (args.vendorName !== undefined && typeof args.vendorName !== 'string') {
+    throw new Error('Invalid params: "vendorName" must be a string.');
+  }
+  if (args.proKey !== undefined && typeof args.proKey !== 'string') {
+    throw new Error('Invalid params: "proKey" must be a string.');
+  }
+  for (const pk of [
+    'pdaaPolicy',
+    'pdaaOrgStructure',
+    'pdaaSdlcIntegration',
+    'pdaaCorrectiveProcess',
+    'pdaaStaffSkills',
+    'pdaaPublicInfo',
+  ]) {
+    if (
+      args[pk] !== undefined &&
+      (typeof args[pk] !== 'number' || !Number.isFinite(args[pk]) || args[pk] < 0 || args[pk] > 3)
+    ) {
+      throw new Error(`Invalid params: "${pk}" must be a number between 0 and 3.`);
+    }
+  }
+  for (const nk of ['contractValueUsd', 'untaggedPdfCount', 'avgPagesPerPdf']) {
+    if (args[nk] !== undefined && (typeof args[nk] !== 'number' || !Number.isFinite(args[nk]) || args[nk] < 0)) {
+      throw new Error(`Invalid params: "${nk}" must be a non-negative finite number.`);
+    }
+  }
+  for (const bk of [
+    'includesDevServices',
+    'includesCotsOrSaas',
+    'hasVpat25',
+    'vadsirPrepared',
+    'thirdPartyTestingPlanned',
+  ]) {
+    if (args[bk] !== undefined && typeof args[bk] !== 'boolean') {
+      throw new Error(`Invalid params: "${bk}" must be a boolean.`);
+    }
+  }
+
+  const targetState = args.targetState;
+  const vendorName =
+    String(args.vendorName || 'Vendor Organization')
+      .replace(/[\r\n\t]+/g, ' ')
+      .trim()
+      .slice(0, 120) || 'Vendor Organization';
+
+  const clampStep = (v, fallback = 1) => Math.max(0, Math.min(3, Math.round(Number(v ?? fallback))));
+  const pdaaPolicy = clampStep(args.pdaaPolicy, 1);
+  const pdaaOrgStructure = clampStep(args.pdaaOrgStructure, 1);
+  const pdaaSdlcIntegration = clampStep(args.pdaaSdlcIntegration, 1);
+  const pdaaCorrectiveProcess = clampStep(args.pdaaCorrectiveProcess, 1);
+  const pdaaStaffSkills = clampStep(args.pdaaStaffSkills, 1);
+  const pdaaPublicInfo = clampStep(args.pdaaPublicInfo, 1);
+
+  const contractValueUsd = Math.max(0, Math.min(500000000, Math.round(Number(args.contractValueUsd ?? 150000) || 0)));
+  const includesDevServices = Boolean(args.includesDevServices ?? true);
+  const includesCotsOrSaas = Boolean(args.includesCotsOrSaas ?? true);
+  const hasVpat25 = Boolean(args.hasVpat25 ?? false);
+  const vadsirPrepared = Boolean(args.vadsirPrepared ?? false);
+  const thirdPartyTestingPlanned = Boolean(args.thirdPartyTestingPlanned ?? false);
+  const wcagTargetTested = args.wcagTargetTested || 'wcag21_aa';
+
+  const untaggedPdfCount = Math.max(0, Math.min(250000, Math.round(Number(args.untaggedPdfCount ?? 0) || 0)));
+  const avgPagesPerPdf = Math.max(1, Math.min(2000, Number(args.avgPagesPerPdf ?? 5) || 1));
+  const totalPdfPages = Math.round(untaggedPdfCount * avgPagesPerPdf);
+  const estimatedPdfRemediationUsd = untaggedPdfCount === 0 ? 0 : Math.max(25, Math.round(totalPdfPages * 1.5));
+
+  const regimeMeta = {
+    TX_DIR: {
+      short: 'Texas DIR (1 TAC Ch. 206 & 213)',
+      citation: 'Texas Gov’t Code Ch. 2054 Subch. M & 1 TAC Chapters 206 & 213 (DIR PDAA + VADSIR + VPAT)',
+      wcag22Required: false,
+    },
+    WA_USER_01: {
+      short: 'Washington WaTech USER-01 (WCAG 2.2 AA)',
+      citation: 'Washington WaTech Policy USER-01 & Standard USER-01-01-S (WCAG 2.2 Level AA effective July 1, 2026)',
+      wcag22Required: true,
+    },
+    VA_HB2541: {
+      short: 'Virginia IT Access Act (HB2541)',
+      citation: 'Virginia Information Technology Access Act (Va. Code §§ 2.2-3500 et seq., as amended by 2025 HB2541 Ch. 571)',
+      wcag22Required: false,
+    },
+    CO_HB21_1110: {
+      short: 'Colorado HB21-1110 & 8 CCR 1501-11',
+      citation: 'Colorado HB21-1110 (C.R.S. § 24-85-101 et seq.) & OIT 8 CCR 1501-11 Digital Accessibility Rules',
+      wcag22Required: false,
+    },
+    MULTI_STATE: {
+      short: 'Multi-State (TX + WA + VA + CO)',
+      citation: 'Multi-State ICT Procurement Baseline (TX 1 TAC 213 PDAA/VADSIR, WA USER-01 WCAG 2.2 AA, VA HB2541, CO 8 CCR 1501-11)',
+      wcag22Required: true,
+    },
+  }[targetState];
+
+  const pdaaRawPoints =
+    pdaaPolicy + pdaaOrgStructure + pdaaSdlcIntegration + pdaaCorrectiveProcess + pdaaStaffSkills + pdaaPublicInfo;
+  const pdaaScore100 = Math.round((pdaaRawPoints / 18) * 100);
+  const zeroCriteriaCount = [
+    pdaaPolicy,
+    pdaaOrgStructure,
+    pdaaSdlcIntegration,
+    pdaaCorrectiveProcess,
+    pdaaStaffSkills,
+    pdaaPublicInfo,
+  ].filter((x) => x === 0).length;
+
+  let maturityStage = 'STAGE_1_LAUNCH';
+  let maturityStageLabel = 'Stage 1 — Launch';
+  if (pdaaRawPoints === 0 || zeroCriteriaCount >= 3) {
+    maturityStage = 'NON_RESPONSIVE_RISK';
+    maturityStageLabel = 'Unscored / Non-Responsive Risk';
+  } else if (pdaaScore100 >= 83) {
+    maturityStage = 'STAGE_3_OPTIMIZE';
+    maturityStageLabel = 'Stage 3 — Optimize';
+  } else if (pdaaScore100 >= 50) {
+    maturityStage = 'STAGE_2_INTEGRATE';
+    maturityStageLabel = 'Stage 2 — Integrate';
+  }
+
+  const txInScope = targetState === 'TX_DIR' || targetState === 'MULTI_STATE';
+  const vadsirRequired = includesDevServices && txInScope;
+  const thirdPartyTestingRequiredTx500k = txInScope && contractValueUsd > 500000;
+  const wcag22RequiredByState = regimeMeta.wcag22Required;
+  const wcag22GapWarning =
+    (wcag22RequiredByState && wcagTargetTested !== 'wcag22_aa') || wcagTargetTested === 'untested';
+
+  const blockingGaps = [];
+  if (txInScope && pdaaRawPoints === 0) {
+    blockingGaps.push('Texas DIR RFO Attachment C (PDAA) is 0/18 — leaving PDAA blank risks non-responsive disqualification.');
+  } else if (zeroCriteriaCount > 0) {
+    blockingGaps.push(`${zeroCriteriaCount} of 6 PDAA criteria are scored 0 (Missing).`);
+  }
+  if (includesCotsOrSaas && !hasVpat25) {
+    blockingGaps.push('COTS/SaaS product in scope lacks a current ITI VPAT 2.4+ / 2.5 ACR.');
+  }
+  if (vadsirRequired && !vadsirPrepared) {
+    blockingGaps.push('Web/mobile/UI development services in Texas DIR scope require a 6-section VADSIR (Attachment E).');
+  }
+  if (thirdPartyTestingRequiredTx500k && !thirdPartyTestingPlanned) {
+    blockingGaps.push('Texas EIR procurement > $500,000 requires documented accessibility test criteria AND third-party accessibility testing (1 TAC Ch. 213).');
+  }
+  if (wcagTargetTested === 'untested') {
+    blockingGaps.push('Deliverables have no WCAG 2.1 AA / 2.2 AA conformance testing baseline.');
+  } else if (wcag22RequiredByState && wcagTargetTested !== 'wcag22_aa') {
+    blockingGaps.push('Washington WaTech USER-01-01-S requires WCAG 2.2 Level AA (effective July 1, 2026).');
+  }
+  if (untaggedPdfCount > 0) {
+    blockingGaps.push(`${untaggedPdfCount} untagged PDF(s) (~${totalPdfPages} pages) require ISO 14289-1 (PDF/UA-1) remediation.`);
+  }
+
+  const bidResponsiveReady = blockingGaps.length === 0;
+  const submittals = ['PDAA Self-Assessment'];
+  if (vadsirRequired || includesDevServices) submittals.push('6-Section VADSIR');
+  if (includesCotsOrSaas) submittals.push('VPAT 2.5 ACR');
+  if (thirdPartyTestingRequiredTx500k) submittals.push('3rd-Party EIR Test Plan');
+  if (targetState === 'VA_HB2541' || targetState === 'CO_HB21_1110' || targetState === 'WA_USER_01' || targetState === 'MULTI_STATE') {
+    submittals.push('Remediation Roadmap');
+  }
+  const requiredSubmittalsLabel = submittals.join(' + ');
+
+  const stepName = (n) => (n === 3 ? '3 - Optimize' : n === 2 ? '2 - Integrate' : n === 1 ? '1 - Launch' : '0 - Missing');
+  const checkRows = [
+    { gate: 'PDAA Criterion 1 — ICT Accessibility Policy', status: stepName(pdaaPolicy), detail: pdaaPolicy >= 2 ? 'Formal policy adopted' : 'Adopt written ICT accessibility policy' },
+    { gate: 'PDAA Criterion 2 — Governance & Accountability', status: stepName(pdaaOrgStructure), detail: pdaaOrgStructure >= 2 ? 'Coordinator & release gate assigned' : 'Assign accessibility release-gate owner' },
+    { gate: 'PDAA Criterion 3 — SDLC & Procurement Integration', status: stepName(pdaaSdlcIntegration), detail: pdaaSdlcIntegration >= 2 ? 'Design + CI + QA gates active' : 'Embed axe-core + veraPDF PDF/UA-1 CI checks' },
+    { gate: 'PDAA Criterion 4 — Corrective Action & Alternate Access', status: stepName(pdaaCorrectiveProcess), detail: pdaaCorrectiveProcess >= 2 ? 'Defect SLAs & alternate access defined' : 'Document defect remediation SLAs & alternate access' },
+    { gate: 'PDAA Criterion 5 — Staff Accessibility Skills & Training', status: stepName(pdaaStaffSkills), detail: pdaaStaffSkills >= 2 ? 'Role-based training active' : 'Document developer/QA accessibility training' },
+    { gate: 'PDAA Criterion 6 — Customer-Facing Policy & ACRs', status: stepName(pdaaPublicInfo), detail: pdaaPublicInfo >= 2 ? 'Public statement & ACR channel live' : 'Publish accessibility statement & ACR contact' },
+    { gate: 'COTS / SaaS Product VPAT 2.4+ / 2.5 ACR Gate', status: !includesCotsOrSaas ? 'N/A' : hasVpat25 ? 'MET' : 'BLOCKING GAP', detail: !includesCotsOrSaas ? 'No COTS/SaaS in scope' : hasVpat25 ? 'VPAT 2.5 ACR ready' : 'Complete VPAT 2.5 ACR' },
+    { gate: 'Development Services VADSIR (6 Sections)', status: !includesDevServices ? 'N/A' : vadsirPrepared ? 'MET' : vadsirRequired ? 'BLOCKING GAP' : 'RECOMMENDED', detail: !includesDevServices ? 'No dev services in scope' : vadsirPrepared ? '6-section VADSIR prepared' : 'Prepare 6-section VADSIR narrative' },
+    { gate: 'Texas EIR > $500,000 Third-Party Testing Gate (1 TAC Ch. 213)', status: !thirdPartyTestingRequiredTx500k ? 'N/A' : thirdPartyTestingPlanned ? 'MET' : 'BLOCKING GAP', detail: !thirdPartyTestingRequiredTx500k ? '<= $500k or non-TX scope' : thirdPartyTestingPlanned ? '3rd-party EIR test planned' : 'Budget independent third-party EIR testing' },
+    { gate: `WCAG Conformance (${wcag22RequiredByState ? 'WCAG 2.2 AA Required' : 'WCAG 2.1/2.2 AA'})`, status: wcag22GapWarning ? 'GAP' : 'MET', detail: wcagTargetTested === 'wcag22_aa' ? 'WCAG 2.2 AA verified' : 'Upgrade testing matrix to WCAG 2.2 AA' },
+  ];
+
+  const scopeDisclaimer =
+    'Operational Vendor Bid-Readiness & Self-Assessment Draft ONLY — Not legal advice, not an official state-issued form, not a signed VPAT/ACR, and not third-party human assistive-technology testing.';
+
+  const fmtMd = (rows) => rows.map((r) => `| ${r.gate} | **${r.status}** | ${sanitizeMdInline(r.detail)} |`);
+  const mdHeader = [
+    `# State IT Procurement Accessibility Packet — ${sanitizeMdInline(vendorName)}`,
+    `- **Target Procurement Regime:** ${regimeMeta.citation}`,
+    `- **Estimated Contract Value:** $${contractValueUsd.toLocaleString()} USD`,
+    `- **PDAA Organizational Maturity Score:** **${pdaaScore100}/100** (${pdaaRawPoints}/18 raw points · ${maturityStageLabel})`,
+    `- **Bid-Gate Readiness:** ${bidResponsiveReady ? 'PASS' : `ACTION REQUIRED (${blockingGaps.length} Gap(s))`}`,
+    `- **Required Bid Attachments:** ${requiredSubmittalsLabel}`,
+    `- **Notice:** ${scopeDisclaimer}`,
+    ``,
+    `| Evaluation Criterion / Bid Gate | Status | Vendor Action / Evidence |`,
+    `| --- | --- | --- |`,
+  ];
+
+  const previewPacketMarkdown = [
+    ...mdHeader,
+    ...fmtMd(checkRows.slice(0, 3)),
+    `| ... *(Full 10-Row PDAA & State Bid-Gate Matrix + 6-Section VADSIR Template + State Roadmap)* | *Pro Unlock* | *Unlock downloadable .md packet & .csv scoring sheet with Second Foreman Pro ($29/mo or $149/yr).* |`,
+  ].join('\n');
+
+  const fullPacketMarkdown = isPro
+    ? [
+        ...mdHeader,
+        ...fmtMd(checkRows),
+        ``,
+        `## Draft 6-Section VADSIR (Vendor Accessibility Development Services Information Request) Response Structure`,
+        `1. **Business & SDLC Processes Integrating Accessibility:** [${sanitizeMdInline(vendorName)} integrates WCAG 2.2 Level AA & ISO 14289-1 (PDF/UA-1) gates across design, CI, and release QA.]`,
+        `2. **Developer & Authoring Accessibility Skills / Training:** [Role-based accessibility engineering, QA, and PDF/UA-1 training records.]`,
+        `3. **Accessibility Development & Testing Tools Used:** [axe-core, Lighthouse, veraPDF 106-rule PDF/UA-1 validator, AcroForm /TU & /Tabs /S inspector, keyboard & reflow checks.]`,
+        `4. **Corrective-Action Process for Accessibility Defects:** [Severity-tiered defect remediation SLAs and regression gates.]`,
+        `5. **Alternate Methods / Support When Full Compliance Is Pending:** [Designated accessibility support Desk and zero-surcharge accessible-format SLA.]`,
+        `6. **Examples / Links to Prior Accessible Deliverables:** [Attach WCAG AA URLs, 100/100 veraPDF PDF/UA-1 specimens, and VPAT 2.5 ACRs.]`,
+        ``,
+        `## Multi-State Statutory Alignment (1 TAC Ch. 206 & 213 · WA USER-01 · VA HB2541 · CO HB21-1110)`,
+        `- **Texas DIR (1 TAC Ch. 206 & 213):** Submit RFO Attachment C (PDAA), Attachment E (VADSIR), VPAT 2.4+/2.5, and >$500k third-party testing evidence.`,
+        `- **Washington (WaTech USER-01-01-S):** Verify WCAG 2.2 Level AA conformance (effective July 1, 2026).`,
+        `- **Virginia (HB2541 / Va. Code §§ 2.2-3500):** Provide comprehensive all-disability VPAT/ACR and contractual remediation roadmap.`,
+        `- **Colorado (HB21-1110 / 8 CCR 1501-11):** Provide testing evidence, accessibility statement, and defect remediation plan.`,
+      ].join('\n')
+    : null;
+
+  const fullMatrixCsv = isPro
+    ? [
+        'vendor_name,target_state,contract_value_usd,pdaa_raw_points,pdaa_score_100,maturity_stage,bid_responsive_ready,vadsir_required,tx_500k_third_party_test_required,wcag22_gap_warning,estimated_pdf_remediation_usd,blocking_gap_count',
+        [
+          sanitizeCsvCell(vendorName),
+          sanitizeCsvCell(targetState),
+          sanitizeCsvCell(contractValueUsd),
+          sanitizeCsvCell(pdaaRawPoints),
+          sanitizeCsvCell(pdaaScore100),
+          sanitizeCsvCell(maturityStage),
+          sanitizeCsvCell(bidResponsiveReady),
+          sanitizeCsvCell(vadsirRequired),
+          sanitizeCsvCell(thirdPartyTestingRequiredTx500k),
+          sanitizeCsvCell(wcag22GapWarning),
+          sanitizeCsvCell(estimatedPdfRemediationUsd),
+          sanitizeCsvCell(blockingGaps.length),
+        ].join(','),
+      ].join('\n')
+    : null;
+
+  return {
+    vendorName,
+    targetState,
+    regimeShortLabel: regimeMeta.short,
+    regimeCitation: regimeMeta.citation,
+    contractValueUsd,
+    includesDevServices,
+    includesCotsOrSaas,
+    hasVpat25,
+    vadsirPrepared,
+    thirdPartyTestingPlanned,
+    wcagTargetTested,
+    isPro,
+    pdaaRawPoints,
+    pdaaScore100,
+    zeroCriteriaCount,
+    maturityStage,
+    maturityStageLabel,
+    vadsirRequired,
+    thirdPartyTestingRequiredTx500k,
+    wcag22RequiredByState,
+    wcag22GapWarning,
+    bidResponsiveReady,
+    blockingGaps,
+    requiredSubmittalsLabel,
+    untaggedPdfCount,
+    totalPdfPages,
+    estimatedPdfRemediationUsd,
+    checks: isPro ? checkRows : checkRows.slice(0, 3),
+    scopeDisclaimer,
+    previewPacketMarkdown,
+    fullPacketMarkdown,
+    fullMatrixCsv,
+    workbenchUrl: 'https://secondforeman.com/bidradar/state-procurement-pdaa-vadsir-scorer/',
+    vpatAuditorUrl: 'https://secondforeman.com/bidradar/vpat-acroform-auditor/',
+    freePage1ProofUrl: 'https://secondforeman.com/pdf-remediation/',
+    proMonthlyCheckoutUrl: 'https://buy.stripe.com/bJeaEWbzU1Cd3Lt3wsfUQ05',
+    proAnnualCheckoutUrl: 'https://buy.stripe.com/8x214meM6cgRchZ1okfUQ06',
+  };
+}
+
 function calculateEpa608LeakRate(args = {}) {
   const REFRIGERANT_GWP = {
     'R-410A': 2088, 'R-454B': 466, 'R-32': 675, 'R-404A': 3922,
@@ -704,7 +996,7 @@ export async function handleMcpRequest(req, options = {}) {
         capabilities: { tools: {} },
         serverInfo: {
           name: 'contextguard-mcp',
-          version: '1.6.1',
+          version: '1.7.0',
         },
       },
     };
@@ -951,6 +1243,47 @@ export async function handleMcpRequest(req, options = {}) {
                 acroFormCount: { type: 'number', description: 'Number of fillable forms in batch (default 0).' },
                 proKey: { type: 'string', description: 'Optional Second Foreman SC1. Pro key to unlock full .md record & .csv export.' },
               },
+            },
+          },
+          {
+            name: 'ada_score_state_procurement_pdaa',
+            description:
+              'Scores vendor ICT accessibility bid readiness across Texas DIR 1 TAC Ch. 206 & 213 (6-criterion PDAA self-assessment, 6-section VADSIR dev questionnaire, >$500k third-party testing gate), Washington WaTech USER-01 WCAG 2.2 AA, Virginia HB2541, and Colorado HB21-1110.',
+            annotations: { title: 'Score State Procurement PDAA, VADSIR & WCAG 2.2 Readiness', ...READ_ONLY_LOCAL },
+            inputSchema: {
+              type: 'object',
+              properties: {
+                vendorName: { type: 'string', description: 'Bidder or vendor organization name.' },
+                targetState: {
+                  type: 'string',
+                  enum: ['TX_DIR', 'WA_USER_01', 'VA_HB2541', 'CO_HB21_1110', 'MULTI_STATE'],
+                  description: 'Target state ICT procurement accessibility regime.',
+                },
+                contractValueUsd: { type: 'number', description: 'Estimated contract or RFO ceiling in USD.' },
+                includesDevServices: { type: 'boolean', description: 'True if web, mobile, custom UI, or software development services are in scope.' },
+                includesCotsOrSaas: { type: 'boolean', description: 'True if COTS software or SaaS products are in scope.' },
+                hasVpat25: { type: 'boolean', description: 'True if a current ITI VPAT 2.4+ / 2.5 ACR is completed.' },
+                vadsirPrepared: { type: 'boolean', description: 'True if a 6-section VADSIR narrative is prepared.' },
+                thirdPartyTestingPlanned: { type: 'boolean', description: 'True if independent third-party accessibility testing is planned/budgeted.' },
+                wcagTargetTested: {
+                  type: 'string',
+                  enum: ['wcag22_aa', 'wcag21_aa', 'untested'],
+                  description: 'WCAG conformance baseline tested across deliverables.',
+                },
+                pdaaPolicy: { type: 'number', minimum: 0, maximum: 3, description: 'PDAA Criterion 1 (ICT Accessibility Policy): 0=Missing, 1=Launch, 2=Integrate, 3=Optimize.' },
+                pdaaOrgStructure: { type: 'number', minimum: 0, maximum: 3, description: 'PDAA Criterion 2 (Governance & Org Structure): 0..3.' },
+                pdaaSdlcIntegration: { type: 'number', minimum: 0, maximum: 3, description: 'PDAA Criterion 3 (SDLC & Procurement Integration): 0..3.' },
+                pdaaCorrectiveProcess: { type: 'number', minimum: 0, maximum: 3, description: 'PDAA Criterion 4 (Defect & Alternate-Access Process): 0..3.' },
+                pdaaStaffSkills: { type: 'number', minimum: 0, maximum: 3, description: 'PDAA Criterion 5 (Staff Accessibility Skills & Training): 0..3.' },
+                pdaaPublicInfo: { type: 'number', minimum: 0, maximum: 3, description: 'PDAA Criterion 6 (Customer-Facing Policy & ACR Info): 0..3.' },
+                untaggedPdfCount: { type: 'number', description: 'Optional count of untagged proposal or product PDFs requiring PDF/UA-1 remediation.' },
+                avgPagesPerPdf: { type: 'number', description: 'Optional average pages per PDF (default 5).' },
+                proKey: {
+                  type: 'string',
+                  description: 'Optional Second Foreman SC1. Pro license key to unlock the full PDAA + 6-Section VADSIR .md packet and .csv scoring matrix.',
+                },
+              },
+              required: ['targetState'],
             },
           },
         ],
@@ -1999,6 +2332,15 @@ export async function handleMcpRequest(req, options = {}) {
         };
       }
 
+      if (toolName === 'ada_score_state_procurement_pdaa') {
+        const out = scoreStateProcurementPdaa(toolArgs, { isPro });
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }] },
+        };
+      }
+
       return {
         jsonrpc: '2.0',
         id,
@@ -2119,7 +2461,7 @@ async function runCli() {
     return;
   }
 
-  console.log(`ContextGuard v1.6.1 — AI-Coding Token-Burn Auditor & MCP Server (Second Foreman LLC)
+  console.log(`ContextGuard v1.7.0 — AI-Coding Token-Burn Auditor & MCP Server (Second Foreman LLC)
 
 Usage:
   npx github:oneandroid-max/contextguard-mcp audit [dir] [--max-boot-tokens 6000] [--json]
@@ -2131,6 +2473,7 @@ Usage:
 Live Web Workbench, Chrome Extension & Pro Suite:
   https://secondforeman.com/contextguard/
   https://secondforeman.com/bidradar/
+  https://secondforeman.com/bidradar/state-procurement-pdaa-vadsir-scorer/
   https://secondforeman.com/bidradar/ada-title-ii-exceptions-undue-burden-worksheet/
   https://secondforeman.com/bidradar/eaa-en-301-549-auditor/
   https://secondforeman.com/bidradar/vpat-acroform-auditor/

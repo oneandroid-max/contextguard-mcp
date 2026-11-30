@@ -74,7 +74,7 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 }
 ```
 
-### Exposed MCP Tools (`v1.6.1` — `14` Read-Only & Annotated Tools · `29` Active Official MCP Registry Servers)
+### Exposed MCP Tools (`v1.7.0` — `15` Read-Only & Annotated Tools · `30` Active Official MCP Registry Servers)
 
 | Tool | What It Does |
 | --- | --- |
@@ -83,6 +83,7 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 | `contextguard_compress_web_doc` | Strips scripts, styles, SVGs, nav boilerplate, and duplicate stack traces into a budgeted Markdown prompt. |
 | `contextguard_scan_public_repo` | Live GitHub `owner/repo` scanner auditing `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.windsurfrules`, `.clinerules`, and `.github/copilot-instructions.md` for startup token burn & hidden bidi/zero-width Unicode prompt injection. |
 | `bidradar_search_public_bids` | Searches live written/async public-sector RFPs, sub-threshold P-Card quotes, and ADA Title II PDF/web opportunities via [BidRadar](https://secondforeman.com/bidradar/). |
+| `ada_score_state_procurement_pdaa` | Scores vendor ICT accessibility bid readiness across **Texas DIR `1 TAC Ch. 206 & 213`** (`6`-criterion `PDAA` self-assessment, `6`-section `VADSIR` dev questionnaire, `>$500k` third-party EIR testing gate), **Washington `WaTech USER-01` `WCAG 2.2 AA`**, **Virginia `HB2541`**, and **Colorado `HB21-1110`** *(operational self-assessment draft — not legal advice)*. |
 | `ada_audit_eaa_en301549` | SSRF-hardened **European Accessibility Act (`Directive (EU) 2019/882`) & `EN 301 549` (`v3.2.1` OJEU & `v4.1.1` Sept 2026 `WCAG 2.2 AA`)** auditor for both `https://` webpages (`Clause 9` + linked PDFs) and `https://` PDFs (`Clause 10` + `/FlateDecode`), generating a `16`-clause **Annex V Automated Technical Self-Assessment Draft**. |
 | `ada_triage_28cfr35_exceptions` | Operational **DOJ ADA Title II Subpart H (`28 CFR §§ 35.104, 35.201(a)–(e), 35.204, 35.205` & `91 FR 20902`)** triage calculator evaluating all `5` statutory exceptions (`4`-condition Archived Web Content, Preexisting PDFs/Docs, Independent Third-Party Posts, Individualized Secured Docs, Preexisting Social Posts), `§ 35.204` Undue-Burden procedural completeness, and `§ 35.205` `4`-factor minimal-impact equivalence *(operational triage worksheet — not legal advice)*. |
 | `ada_estimate_pdf_ua_remediation` | Estimates DOJ `28 CFR Part 35 Subpart H` (`91 FR 20902` — `April 26, 2027` / `April 26, 2028`) ADA Title II `PDF/UA-1` & `WCAG 2.1 AA` remediation cost and `$15k` Federal GPC / `$25k` State P-Card eligibility. |
@@ -98,6 +99,7 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 ## Browser Workbench, Free Interactive Calculators/Scanners, Chrome MV3 & Pro Suite
 
 - **Official Chrome Web Store Extension (`ContextGuard v1.0.0`, 1-Click Install):** [https://chromewebstore.google.com/detail/chdlakehgngdamohjclpefafedagegom](https://chromewebstore.google.com/detail/chdlakehgngdamohjclpefafedagegom) · **Browser Workbench:** [https://secondforeman.com/contextguard/](https://secondforeman.com/contextguard/)
+- **Zero-Login State IT Procurement PDAA, VADSIR & Multi-State Accessibility Scorer (`TX 1 TAC 213` · `WA USER-01 WCAG 2.2 AA` · `VA HB2541`):** [https://secondforeman.com/bidradar/state-procurement-pdaa-vadsir-scorer/](https://secondforeman.com/bidradar/state-procurement-pdaa-vadsir-scorer/)
 - **Zero-Login DOJ `28 CFR §§ 35.201 / 35.204` Archived PDF & Undue-Burden Operational Triage Worksheet (`91 FR 20902`):** [https://secondforeman.com/bidradar/ada-title-ii-exceptions-undue-burden-worksheet/](https://secondforeman.com/bidradar/ada-title-ii-exceptions-undue-burden-worksheet/)
 - **Zero-Upload European Accessibility Act (EAA) & `EN 301 549` (`v3.2.1` & `v4.1.1`) Web + PDF Auditor:** [https://secondforeman.com/bidradar/eaa-en-301-549-auditor/](https://secondforeman.com/bidradar/eaa-en-301-549-auditor/)
 - **Zero-Upload Fillable PDF AcroForm, XFA Lockout & VPAT 2.5 Readiness Auditor:** [https://secondforeman.com/bidradar/vpat-acroform-auditor/](https://secondforeman.com/bidradar/vpat-acroform-auditor/)
@@ -115,7 +117,7 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 - **SignalClip — B2B Directory, Table, Bulk PDF & Buyer-Signal Extractor ([Chrome Web Store](https://chromewebstore.google.com/detail/gmoeoooobgmecpnikopanmilbebjdphf) · [Web Workbench](https://secondforeman.com/signalclip/))**
 - **ADA Title II & ISO 14289-1 (`PDF/UA-1`) GitHub Action:** [oneandroid-max/pdf-ua-audit-action](https://github.com/oneandroid-max/pdf-ua-audit-action)
 
-Set `SECOND_FOREMAN_PRO_KEY="SC1...."` in your shell or `.mcp.json` `env` block to unlock unlimited multi-file JSONL transcript forensics, Pro `.mcp.json`/CI workflow generation, full 16-clause EAA Annex V, 14-criterion VPAT 2.5 & DOJ `28 CFR § 35.204` Triage `.md`/`.csv` exports, `500`-PDF folder batch CSV exports, HVAC commissioning CSVs, compiled `<5 KB START.md` repo downloads, Unison Bid CSV exports, and unredacted [BidRadar](https://secondforeman.com/bidradar/) direct buyer emails (`$29/mo` or `$149/yr` instant Stripe checkout with EUR/GBP/CAD/USD Adaptive Pricing at [secondforeman.com/contextguard/#pricing](https://secondforeman.com/contextguard/#pricing)).
+Set `SECOND_FOREMAN_PRO_KEY="SC1...."` in your shell or `.mcp.json` `env` block to unlock unlimited multi-file JSONL transcript forensics, Pro `.mcp.json`/CI workflow generation, full Texas DIR PDAA + `6`-Section VADSIR, `16`-clause EAA Annex V, `14`-criterion VPAT 2.5 & DOJ `28 CFR § 35.204` Triage `.md`/`.csv` exports, `500`-PDF folder batch CSV exports, HVAC commissioning CSVs, compiled `<5 KB START.md` repo downloads, Unison Bid CSV exports, and unredacted [BidRadar](https://secondforeman.com/bidradar/) direct buyer emails (`$29/mo` or `$149/yr` instant Stripe checkout with EUR/GBP/CAD/USD Adaptive Pricing at [secondforeman.com/contextguard/#pricing](https://secondforeman.com/contextguard/#pricing)).
 
 ---
 
