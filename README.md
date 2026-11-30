@@ -13,10 +13,15 @@
 [![BidRadar MCP connector](https://glama.ai/mcp/connectors/com.secondforeman/bidradar/badges/score.svg)](https://glama.ai/mcp/connectors/com.secondforeman/bidradar)
 [![15s YouTube Demo](https://img.shields.io/badge/YouTube_Short-15s_Demo-dc2626)](https://www.youtube.com/shorts/GBZdfj1uS-U)
 [![Verified on TrustMRR](https://img.shields.io/badge/TrustMRR-Stripe_Verified-059669)](https://trustmrr.com/startup/second-foreman-llc)
+[![Serverdex #8 MCP](https://img.shields.io/badge/Serverdex-%238_of_7%2C986-4f46e5)](https://serverdex.io/server/io-github-oneandroid-max-windsurfrules-copilot-instructions)
 
 When an AI coding session loads an oversized `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, historical plan doc, or unignored lockfile on boot — or re-reads the same files after compaction — **40%–80% of the context window is already consumed before tool call #1**. Within 10–15 minutes of tool calls, compaction fires again, breaking prompt-cache continuity and multiplying input token costs by **5x–7x**.
 
 **ContextGuard** is a zero-dependency Node.js CLI, **Model Context Protocol (`MCP`) server**, and Chrome Manifest V3 Side Panel extension that audits token traps, compiles a deterministic `<5 KB START.md` boot card, and compresses web docs/GitHub PRs into strict token budgets.
+
+> **Run Instantly in Your Browser or Unlock the Pro Suite (`SC1.` Key):**
+> - **[ContextGuard Web Workbench](https://secondforeman.com/contextguard/)** · **[Public GitHub Repo Scanner](https://secondforeman.com/contextguard/repo-scanner/)** · **[Token-Burn & Compaction Calculator](https://secondforeman.com/contextguard/token-burn-calculator/)** · **[1-Click Chrome Web Store Install](https://chromewebstore.google.com/detail/chdlakehgngdamohjclpefafedagegom)**
+> - **Instant Self-Serve Pro Pass (Stripe):** [**Unlock Monthly Pro ($29/mo, cancel anytime)**](https://buy.stripe.com/bJeaEWbzU1Cd3Lt3wsfUQ05) · [**Founding Annual Suite ($149/yr)**](https://buy.stripe.com/8x214meM6cgRchZ1okfUQ06) — *billed via Second Foreman's unified **SignalClip Pro** pass; one instant `SC1.` key unlocks Pro CLI/MCP CI gates, `<5 KB START.md` downloads, [BidRadar](https://secondforeman.com/bidradar/), [SignalClip](https://secondforeman.com/signalclip/) & [608Pass](https://secondforeman.com/epa-608-practice-test/).*
 
 ---
 
