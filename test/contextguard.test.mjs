@@ -40,13 +40,13 @@ test('compileSlimArtifacts builds <5 KB START.md and compressWebDocument strips 
   assert.ok(!clip.markdown.includes('const x ='));
 });
 
-test('MCP JSON-RPC handler v1.1.0 answers initialize, tools/list (7 annotated tools), ADA/EPA calculators, and SSRF-hardened WCAG webpage audit', async () => {
+test('MCP JSON-RPC handler v1.2.0 answers initialize, tools/list (8 annotated tools), ADA/EPA/GovCon calculators, and SSRF-hardened WCAG webpage audit', async () => {
   const initRes = await handleMcpRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
   assert.equal(initRes.result.serverInfo.name, 'contextguard-mcp');
-  assert.equal(initRes.result.serverInfo.version, '1.1.0');
+  assert.equal(initRes.result.serverInfo.version, '1.2.0');
 
   const listRes = await handleMcpRequest({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
-  assert.equal(listRes.result.tools.length, 7);
+  assert.equal(listRes.result.tools.length, 8);
   for (const t of listRes.result.tools) {
     assert.equal(t.annotations?.readOnlyHint, true);
     assert.equal(t.annotations?.destructiveHint, false);
@@ -79,6 +79,17 @@ test('MCP JSON-RPC handler v1.1.0 answers initialize, tools/list (7 annotated to
   });
   const epaJson = JSON.parse(epaRes.result.content[0].text);
   assert.equal(epaJson.exceedsAnnualizing, true);
+
+  const govRes = await handleMcpRequest({
+    jsonrpc: '2.0',
+    id: 8,
+    method: 'tools/call',
+    params: { name: 'govcon_calculate_gpc_unison_margin', arguments: { sellerBidUsd: 12500, supplierCogsUsd: 8400, shippingFobDestUsd: 250, unisonFeePct: 3.0, paymentMethod: 'GPC_CARD' } },
+  });
+  const govJson = JSON.parse(govRes.result.content[0].text);
+  assert.equal(govJson.buyerAwardTotalUsd, 12875);
+  assert.equal(govJson.netProfitUsd, 3476.32);
+  assert.equal(govJson.fitsFederalGpc15k, true);
 
   const ssrfRes = await handleMcpRequest({
     jsonrpc: '2.0',
