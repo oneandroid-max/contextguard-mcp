@@ -314,7 +314,7 @@ export async function handleMcpRequest(req, options = {}) {
         capabilities: { tools: {} },
         serverInfo: {
           name: 'contextguard-mcp',
-          version: '1.1.0',
+          version: '1.2.0',
         },
       },
     };
@@ -424,6 +424,24 @@ export async function handleMcpRequest(req, options = {}) {
               required: ['chargeLbs', 'addedNowLbs'],
             },
           },
+          {
+            name: 'govcon_calculate_gpc_unison_margin',
+            description: 'Calculates Unison Marketplace (<= 3.93% GSA GS-35F-131GA fee) and Federal Government Purchase Card (FAR 13.2 $15,000 micro-purchase + Stripe 2.9% + $0.30 on gross award) net profit, FOB Destination margin, and floor-safe seller bid.',
+            annotations: { title: 'Calculate Unison & Federal $15k GPC Bid Margin', ...READ_ONLY_LOCAL },
+            inputSchema: {
+              type: 'object',
+              properties: {
+                sellerBidUsd: { type: 'number', description: 'Seller bid in USD before Unison fee.' },
+                supplierCogsUsd: { type: 'number', description: 'Wholesale distributor COGS in USD.' },
+                shippingFobDestUsd: { type: 'number', description: 'FOB Destination freight in USD (default 0).' },
+                unisonFeePct: { type: 'number', description: 'Unison fee % 0 to 3.93 (default 3.0).' },
+                paymentMethod: { type: 'string', enum: ['GPC_CARD', 'ACH_EFT', 'OK_PCARD_DVBE'] },
+                targetMarginPct: { type: 'number', description: 'Target minimum net margin % (default 20).' },
+                minProfitUsd: { type: 'number', description: 'Minimum net profit floor in USD (default 1500).' },
+              },
+              required: ['sellerBidUsd', 'supplierCogsUsd'],
+            },
+          },
         ],
       },
     };
@@ -518,6 +536,59 @@ export async function handleMcpRequest(req, options = {}) {
 
       if (toolName === 'epa608_calculate_leak_rate') {
         const out = calculateEpa608LeakRate(toolArgs);
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }] },
+        };
+      }
+
+      if (toolName === 'govcon_calculate_gpc_unison_margin') {
+        for (const reqNum of ['sellerBidUsd', 'supplierCogsUsd']) {
+          if (typeof toolArgs[reqNum] !== 'number' || !Number.isFinite(toolArgs[reqNum])) {
+            throw new Error(`Invalid params: "${reqNum}" is required and must be a finite number.`);
+          }
+        }
+        const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+        const bid = Math.max(1, round2(toolArgs.sellerBidUsd));
+        const cogs = Math.max(0, round2(toolArgs.supplierCogsUsd));
+        const ship = Math.max(0, round2(Number(toolArgs.shippingFobDestUsd ?? 0)));
+        const feePct = Math.min(3.93, Math.max(0, Number(toolArgs.unisonFeePct ?? 3.0)));
+        const f = feePct / 100;
+        const method = ['GPC_CARD', 'ACH_EFT', 'OK_PCARD_DVBE'].includes(toolArgs.paymentMethod) ? toolArgs.paymentMethod : 'GPC_CARD';
+        const targetMargin = Math.min(80, Math.max(1, Number(toolArgs.targetMarginPct ?? 20)));
+        const minProfit = Math.max(0, Number(toolArgs.minProfitUsd ?? 1500));
+
+        const totalCogsUsd = round2(cogs + ship);
+        const buyerAwardTotalUsd = round2(bid * (1 + f));
+        const unisonFeeUsd = round2(buyerAwardTotalUsd - bid);
+        const isCard = method === 'GPC_CARD' || method === 'OK_PCARD_DVBE';
+        const stripeCardFeeUsd = isCard ? round2(buyerAwardTotalUsd * 0.029 + 0.3) : 0;
+        const netProfitUsd = round2(bid - stripeCardFeeUsd - totalCogsUsd);
+        const netMarginPct = Number(((netProfitUsd / bid) * 100).toFixed(2));
+        const k = isCard ? 1 - 0.029 * (1 + f) : 1;
+        const fixedCard = isCard ? 0.3 : 0;
+        const recommendedSellerBidUsd = round2(
+          Math.max((totalCogsUsd + minProfit + fixedCard) / k, (totalCogsUsd + fixedCard) / Math.max(0.05, k - targetMargin / 100))
+        );
+        const out = {
+          sellerBidUsd: bid,
+          supplierCogsUsd: cogs,
+          shippingFobDestUsd: ship,
+          totalCogsUsd,
+          unisonFeePct: feePct,
+          unisonFeeUsd,
+          buyerAwardTotalUsd,
+          paymentMethod: method,
+          stripeCardFeeUsd,
+          netProfitUsd,
+          netMarginPct,
+          recommendedSellerBidUsd,
+          fitsFederalGpc15k: buyerAwardTotalUsd <= 15000,
+          fitsOklahomaPcard25k: buyerAwardTotalUsd <= 25000,
+          passesProfitFloor: netProfitUsd >= minProfit && netMarginPct >= targetMargin,
+          calculatorUrl: 'https://secondforeman.com/bidradar/unison-gpc-margin-calculator/',
+        };
         return {
           jsonrpc: '2.0',
           id,
