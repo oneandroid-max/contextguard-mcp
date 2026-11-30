@@ -129,7 +129,7 @@ function estimateAdaPdfRemediation(args = {}) {
     fitsOklahomaStatePCard25k: automatedHybridUsd <= 25000,
     freePage1ProofUrl: 'https://secondforeman.com/pdf-remediation/',
     calculatorUrl: 'https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/',
-    exceptionsWorkbenchUrl: 'https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/',
+    exceptionsWorkbenchUrl: 'https://secondforeman.com/bidradar/ada-title-ii-exceptions-undue-burden-worksheet/',
     proMonthlyCheckoutUrl: 'https://buy.stripe.com/bJeaEWbzU1Cd3Lt3wsfUQ05',
     proAnnualCheckoutUrl: 'https://buy.stripe.com/8x214meM6cgRchZ1okfUQ06',
   };
@@ -155,9 +155,12 @@ function triageAda28Cfr35Exceptions(args = {}, { isPro = false } = {}) {
     }
   }
   for (const numKey of ['docCount', 'avgPagesPerDoc', 'scannedSharePct', 'acroFormCount']) {
-    if (args[numKey] !== undefined && (typeof args[numKey] !== 'number' || !Number.isFinite(args[numKey]))) {
-      throw new Error(`Invalid params: "${numKey}" must be a finite number.`);
+    if (args[numKey] !== undefined && (typeof args[numKey] !== 'number' || !Number.isFinite(args[numKey]) || args[numKey] < 0)) {
+      throw new Error(`Invalid params: "${numKey}" must be a non-negative finite number.`);
     }
+  }
+  if (args.scannedSharePct !== undefined && args.scannedSharePct > 100) {
+    throw new Error('Invalid params: "scannedSharePct" must be between 0 and 100.');
   }
   const boolKeys = [
     'createdBeforeComplianceDate',
@@ -204,7 +207,7 @@ function triageAda28Cfr35Exceptions(args = {}, { isPro = false } = {}) {
     throw new Error(`Invalid params: "contentCategory" must be one of ${validCategories.join(', ')}.`);
   }
 
-  const entityName = sanitizeMdInline(args.entityName || 'Public Entity').slice(0, 160) || 'Public Entity';
+  const entityName = String(args.entityName || 'Public Entity').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 160) || 'Public Entity';
   const complianceDateLabel =
     entityTier === 'pop_50k_plus'
       ? 'April 26, 2027 (28 CFR § 35.200(b)(1) as amended by 91 FR 20902 — >= 50,000 pop.)'
@@ -372,7 +375,7 @@ function triageAda28Cfr35Exceptions(args = {}, { isPro = false } = {}) {
 
   const mdHeader = [
     `# DOJ ADA Title II (28 CFR Part 35 Subpart H / 91 FR 20902) — Operational Exceptions & § 35.204 Triage Record Draft`,
-    `- **Public Entity:** ${entityName}`,
+    `- **Public Entity:** ${sanitizeMdInline(entityName)}`,
     `- **Subpart H Compliance Tier:** ${complianceDateLabel}`,
     `- **Content Category Evaluated:** \`${contentCategory}\` (${docCount} document(s), ~${avgPagesPerDoc} pages/doc)`,
     `- **28 CFR § 35.201 Exception Result:** **${qualifiesFor35201Exception ? `QUALIFIES (${matchedExceptionCode})` : 'DOES NOT QUALIFY — REMEDIATE TO WCAG 2.1 AA / PDF/UA-1'}**`,
@@ -401,7 +404,7 @@ function triageAda28Cfr35Exceptions(args = {}, { isPro = false } = {}) {
         ...fmtCheckRows(checkRows),
         ``,
         `## Draft 28 CFR § 35.204 Head-of-Entity / Designee Written Statement Structure (For Legal Counsel Review)`,
-        `1. **Service, Program, or Activity:** [Insert department/program name at ${entityName}]`,
+        `1. **Service, Program, or Activity:** [Insert department/program name at ${sanitizeMdInline(entityName)}]`,
         `2. **All Available Program Resources Considered (§ 35.204):** [${allProgramResourcesConsidered ? 'Documented' : 'REQUIRED — insert total program funding & operational resources evaluated'}]`,
         `3. **Factual Reasons Fundamental Alteration or Undue Financial/Administrative Burden Would Result:** [Insert specific technical/financial basis reviewed with counsel]`,
         `4. **Maximum-Extent Accessible Alternative Action (§ 35.204 & § 35.160):** [Insert immediate accessible-format fulfillment workflow, contact email/phone, and turnaround SLA]`,
@@ -457,7 +460,7 @@ function triageAda28Cfr35Exceptions(args = {}, { isPro = false } = {}) {
     previewWorksheetMarkdown,
     fullWorksheetMarkdown,
     fullTriageCsv,
-    workbenchUrl: 'https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/',
+    workbenchUrl: 'https://secondforeman.com/bidradar/ada-title-ii-exceptions-undue-burden-worksheet/',
     estimatorUrl: 'https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/',
     freePage1ProofUrl: 'https://secondforeman.com/pdf-remediation/',
     proMonthlyCheckoutUrl: 'https://buy.stripe.com/bJeaEWbzU1Cd3Lt3wsfUQ05',
@@ -701,7 +704,7 @@ export async function handleMcpRequest(req, options = {}) {
         capabilities: { tools: {} },
         serverInfo: {
           name: 'contextguard-mcp',
-          version: '1.6.0',
+          version: '1.6.1',
         },
       },
     };
@@ -2116,7 +2119,7 @@ async function runCli() {
     return;
   }
 
-  console.log(`ContextGuard v1.6.0 — AI-Coding Token-Burn Auditor & MCP Server (Second Foreman LLC)
+  console.log(`ContextGuard v1.6.1 — AI-Coding Token-Burn Auditor & MCP Server (Second Foreman LLC)
 
 Usage:
   npx github:oneandroid-max/contextguard-mcp audit [dir] [--max-boot-tokens 6000] [--json]
@@ -2128,6 +2131,7 @@ Usage:
 Live Web Workbench, Chrome Extension & Pro Suite:
   https://secondforeman.com/contextguard/
   https://secondforeman.com/bidradar/
+  https://secondforeman.com/bidradar/ada-title-ii-exceptions-undue-burden-worksheet/
   https://secondforeman.com/bidradar/eaa-en-301-549-auditor/
   https://secondforeman.com/bidradar/vpat-acroform-auditor/
   https://secondforeman.com/epa-608-practice-test/superheat-subcooling-calculator/
