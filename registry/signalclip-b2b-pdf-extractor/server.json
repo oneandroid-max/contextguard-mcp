@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.oneandroid-max/signalclip-b2b-pdf-extractor",
+  "title": "SignalClip — B2B Directory, Portal PDF & WCAG Scanner",
+  "description": "Scan public portals for WCAG 2.2 AA signals, linked PDFs, PDF/UA-1 & AcroForms.",
+  "websiteUrl": "https://secondforeman.com/signalclip/",
+  "repository": {
+    "url": "https://github.com/oneandroid-max/contextguard-mcp",
+    "source": "github"
+  },
+  "version": "1.5.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://secondforeman.com/api/mcp"
+    }
+  ]
+}

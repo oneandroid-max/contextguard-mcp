@@ -5,6 +5,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)](./LICENSE)
 [![Node.js >= 20](https://img.shields.io/badge/Node-%3E%3D20.0.0-brightgreen.svg)](https://nodejs.org)
 [![Live Web Workbench](https://img.shields.io/badge/Web_Workbench-secondforeman.com%2Fcontextguard-0b1220)](https://secondforeman.com/contextguard/)
+[![Chrome Web Store — ContextGuard](https://img.shields.io/badge/Chrome_Web_Store-ContextGuard_v1.0.0-0f172a)](https://chromewebstore.google.com/detail/chdlakehgngdamohjclpefafedagegom)
+[![Chrome Web Store — SignalClip](https://img.shields.io/badge/Chrome_Web_Store-SignalClip_v1.0.1-d97706)](https://chromewebstore.google.com/detail/gmoeoooobgmecpnikopanmilbebjdphf)
 [![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-com.secondforeman%2Fcontextguard-1d4ed8)](https://registry.modelcontextprotocol.io/v0.1/servers?search=com.secondforeman)
 [![ContextGuard MCP server](https://glama.ai/mcp/servers/oneandroid-max/contextguard-mcp/badges/score.svg)](https://glama.ai/mcp/servers/oneandroid-max/contextguard-mcp)
 [![ContextGuard MCP connector](https://glama.ai/mcp/connectors/com.secondforeman/contextguard/badges/score.svg)](https://glama.ai/mcp/connectors/com.secondforeman/contextguard)
@@ -94,7 +96,7 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 
 ## Browser Workbench, 10 Free Interactive Calculators/Scanners, Chrome MV3 & Pro Suite
 
-- **Interactive Browser Workbench & Chrome Extension Download (`ID: chdlakehgngdamohjclpefafedagegom`):** [https://secondforeman.com/contextguard/](https://secondforeman.com/contextguard/)
+- **Official Chrome Web Store Extension (`ContextGuard v1.0.0`, 1-Click Install):** [https://chromewebstore.google.com/detail/chdlakehgngdamohjclpefafedagegom](https://chromewebstore.google.com/detail/chdlakehgngdamohjclpefafedagegom) · **Browser Workbench:** [https://secondforeman.com/contextguard/](https://secondforeman.com/contextguard/)
 - **Zero-Upload European Accessibility Act (EAA) & `EN 301 549` (`v3.2.1` & `v4.1.1`) Web + PDF Auditor:** [https://secondforeman.com/bidradar/eaa-en-301-549-auditor/](https://secondforeman.com/bidradar/eaa-en-301-549-auditor/)
 - **Zero-Upload Fillable PDF AcroForm, XFA Lockout & VPAT 2.5 Readiness Auditor:** [https://secondforeman.com/bidradar/vpat-acroform-auditor/](https://secondforeman.com/bidradar/vpat-acroform-auditor/)
 - **Zero-Upload Browser & Remote ISO 14289-1 (`PDF/UA-1`) File Inspector:** [https://secondforeman.com/bidradar/pdf-ua-file-inspector/](https://secondforeman.com/bidradar/pdf-ua-file-inspector/)
@@ -108,7 +110,7 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 - **15-Second Faceless Walkthrough (YouTube Short):** [https://www.youtube.com/shorts/GBZdfj1uS-U](https://www.youtube.com/shorts/GBZdfj1uS-U)
 - **Stripe-Verified Publisher Profile (`TrustMRR`):** [https://trustmrr.com/startup/second-foreman-llc](https://trustmrr.com/startup/second-foreman-llc)
 - **BidRadar — Self-Serve B2B Public-Bid, RFQ & ADA Compliance Lead Alerts:** [https://secondforeman.com/bidradar/](https://secondforeman.com/bidradar/)
-- **SignalClip — B2B Directory, Table, Bulk PDF & Buyer-Signal Extractor (Chrome MV3):** [https://secondforeman.com/signalclip/](https://secondforeman.com/signalclip/)
+- **SignalClip — B2B Directory, Table, Bulk PDF & Buyer-Signal Extractor ([Chrome Web Store](https://chromewebstore.google.com/detail/gmoeoooobgmecpnikopanmilbebjdphf) · [Web Workbench](https://secondforeman.com/signalclip/))**
 - **ADA Title II & ISO 14289-1 (`PDF/UA-1`) GitHub Action:** [oneandroid-max/pdf-ua-audit-action](https://github.com/oneandroid-max/pdf-ua-audit-action)
 
 Set `SECOND_FOREMAN_PRO_KEY="SC1...."` in your shell or `.mcp.json` `env` block to unlock unlimited multi-file JSONL transcript forensics, Pro `.mcp.json`/CI workflow generation, full 16-clause EAA Annex V & 14-criterion VPAT 2.5 `.md`/`.csv` exports, `500`-PDF folder batch CSV exports, HVAC commissioning CSVs, compiled `<5 KB START.md` repo downloads, Unison Bid CSV exports, and unredacted [BidRadar](https://secondforeman.com/bidradar/) direct buyer emails (`$29/mo` or `$149/yr` instant Stripe checkout with EUR/GBP/CAD/USD Adaptive Pricing at [secondforeman.com/contextguard/#pricing](https://secondforeman.com/contextguard/#pricing)).

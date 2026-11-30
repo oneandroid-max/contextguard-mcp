@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.oneandroid-max/bfsg-barrierefreiheit-annex-v",
+  "title": "Germany BFSG & EU EAA Annex V Accessibility Auditor",
+  "description": "Audit websites & PDFs for Germany BFSG, EN 301 549 v4.1.1 & EAA Annex V statements.",
+  "websiteUrl": "https://secondforeman.com/bidradar/guides/germany-bfsg-barrierefreiheitsstaerkungsgesetz-audit/",
+  "repository": {
+    "url": "https://github.com/oneandroid-max/contextguard-mcp",
+    "source": "github"
+  },
+  "version": "1.5.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://secondforeman.com/api/mcp"
+    }
+  ]
+}
