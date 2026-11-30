@@ -40,13 +40,13 @@ test('compileSlimArtifacts builds <5 KB START.md and compressWebDocument strips 
   assert.ok(!clip.markdown.includes('const x ='));
 });
 
-test('MCP JSON-RPC handler v1.2.0 answers initialize, tools/list (8 annotated tools), ADA/EPA/GovCon calculators, and SSRF-hardened WCAG webpage audit', async () => {
+test('MCP JSON-RPC handler v1.3.0 answers initialize, tools/list (10 annotated tools), ADA/EPA/GovCon/PDF-UA/Repo tools, and SSRF guards', async () => {
   const initRes = await handleMcpRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
   assert.equal(initRes.result.serverInfo.name, 'contextguard-mcp');
-  assert.equal(initRes.result.serverInfo.version, '1.2.0');
+  assert.equal(initRes.result.serverInfo.version, '1.3.0');
 
   const listRes = await handleMcpRequest({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
-  assert.equal(listRes.result.tools.length, 8);
+  assert.equal(listRes.result.tools.length, 10);
   for (const t of listRes.result.tools) {
     assert.equal(t.annotations?.readOnlyHint, true);
     assert.equal(t.annotations?.destructiveHint, false);
@@ -111,6 +111,56 @@ test('MCP JSON-RPC handler v1.2.0 answers initialize, tools/list (8 annotated to
   const wcagJson = JSON.parse(wcagRes.result.content[0].text);
   assert.equal(wcagJson.imagesMissingAlt, 1);
   assert.equal(wcagJson.linkedPdfCount, 1);
+
+  const ssrfPdfRes = await handleMcpRequest({
+    jsonrpc: '2.0',
+    id: 88,
+    method: 'tools/call',
+    params: { name: 'ada_inspect_public_pdf_ua', arguments: { url: 'http://127.0.0.1/internal.pdf' } },
+  });
+  assert.equal(ssrfPdfRes.error.code, -32602);
+
+  let pdfHops = 0;
+  const mockPdfFetch = async (u) => {
+    pdfHops += 1;
+    if (String(u).endsWith('/redirect.pdf')) {
+      return new Response('', { status: 302, headers: { location: 'https://agency.example.gov/spec.pdf' } });
+    }
+    return new Response(
+      '%PDF-1.7\n1 0 obj << /Type /Catalog /MarkInfo << /Marked true >> /StructTreeRoot 3 0 R /Lang (en-US) /ViewerPreferences << /DisplayDocTitle true >> >> endobj\n2 0 obj << /Type /Pages /Count 4 >> endobj\n5 0 obj << /Type /Font /BaseFont /Helvetica >> endobj\n<pdfuaid:part>1</pdfuaid:part>\n%%EOF',
+      { status: 200, headers: { 'content-type': 'application/pdf' } }
+    );
+  };
+  const pdfRes = await handleMcpRequest(
+    { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'ada_inspect_public_pdf_ua', arguments: { url: 'https://agency.example.gov/redirect.pdf' } } },
+    { fetchImpl: mockPdfFetch }
+  );
+  const pdfJson = JSON.parse(pdfRes.result.content[0].text);
+  assert.equal(pdfHops, 2);
+  assert.equal(pdfJson.pdfUaScore, 100);
+  assert.equal(pdfJson.pageCount, 4);
+
+  const badRepoRes = await handleMcpRequest({
+    jsonrpc: '2.0',
+    id: 99,
+    method: 'tools/call',
+    params: { name: 'contextguard_scan_public_repo', arguments: { repo: '../secret' } },
+  });
+  assert.equal(badRepoRes.error.code, -32602);
+
+  const mockRepoFetch = async (u) => {
+    if (String(u).endsWith('/AGENTS.md')) return new Response('# Agent Rules\n- Test first.\n\u202E', { status: 200 });
+    if (String(u).endsWith('/CLAUDE.md')) return new Response('# Project Rules\n- Slim boot card.\n', { status: 200 });
+    return new Response('Not Found', { status: 404 });
+  };
+  const repoRes = await handleMcpRequest(
+    { jsonrpc: '2.0', id: 10, method: 'tools/call', params: { name: 'contextguard_scan_public_repo', arguments: { repo: 'acme/demo.git' } } },
+    { fetchImpl: mockRepoFetch }
+  );
+  const repoJson = JSON.parse(repoRes.result.content[0].text);
+  assert.equal(repoJson.repo, 'acme/demo');
+  assert.equal(repoJson.filesFound.length, 2);
+  assert.equal(repoJson.unicodeAlertCount, 1);
 });
 
 test('Ed25519 license verifier rejects malformed tokens cleanly', async () => {

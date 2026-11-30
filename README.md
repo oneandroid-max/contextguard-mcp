@@ -72,24 +72,28 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 }
 ```
 
-### Exposed MCP Tools (`v1.2.0` — `8` Read-Only & Annotated Tools)
+### Exposed MCP Tools (`v1.3.0` — `10` Read-Only & Annotated Tools)
 
 | Tool | What It Does |
 | --- | --- |
 | `contextguard_audit_workspace` | Audits `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `docs/plans/*.md`, and lockfiles for token burn & compaction spirals. |
 | `contextguard_slim_boot_card` | Generates a `<5 KB` `START.md` boot card and `.claudeignore` cutting startup reads by 60%–85%. |
 | `contextguard_compress_web_doc` | Strips scripts, styles, SVGs, nav boilerplate, and duplicate stack traces into a budgeted Markdown prompt. |
+| `contextguard_scan_public_repo` | Live GitHub `owner/repo` scanner auditing `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.windsurfrules`, `.clinerules`, and `.github/copilot-instructions.md` for startup token burn & hidden bidi/zero-width Unicode prompt injection. |
 | `bidradar_search_public_bids` | Searches live written/async public-sector RFPs, sub-threshold P-Card quotes, and ADA Title II PDF/web opportunities via [BidRadar](https://secondforeman.com/bidradar/). |
 | `ada_estimate_pdf_ua_remediation` | Estimates DOJ `28 CFR Part 35` ADA Title II `PDF/UA-1` & `WCAG 2.1 AA` remediation cost and `$15k` Federal GPC / `$25k` State P-Card eligibility. |
 | `ada_audit_public_webpage` | SSRF-hardened read-only `WCAG 2.2 AA` & linked-PDF quick audit on any public `https://` webpage (`lang`, `title`, `h1`, `img[alt]`, `iframe[title]`, `.pdf` count). |
+| `ada_inspect_public_pdf_ua` | SSRF-hardened ISO 14289-1 (`PDF/UA-1`) & WCAG 2.1 AA binary PDF inspector checking `/MarkInfo`, `/StructTreeRoot`, `pdfuaid:part=1` XMP, `/Lang`, `/DisplayDocTitle`, raster scan OCR flags, and `$1.50/$3.00` remediation cost. |
 | `epa608_calculate_leak_rate` | Computes `2026` EPA Section 608 & AIM Act `40 CFR § 84.106` (`>= 15 lb` HFC/A2L `GWP > 53`) annualizing & rolling 12-month refrigerant leak rates. |
 | `govcon_calculate_gpc_unison_margin` | Calculates Unison Marketplace (`<= 3.93%` GSA GS-35F-131GA fee) & Federal `$15,000` GPC (`FAR 13.2` + Stripe `2.9% + $0.30`) net profit, FOB Destination margin, and floor-safe seller bid. |
 
 ---
 
-## Browser Workbench, 5 Free Interactive Calculators/Scanners, Chrome MV3 & Pro Suite
+## Browser Workbench, 7 Free Interactive Calculators/Scanners, Chrome MV3 & Pro Suite
 
 - **Interactive Browser Workbench & Chrome Extension Download (`ID: chdlakehgngdamohjclpefafedagegom`):** [https://secondforeman.com/contextguard/](https://secondforeman.com/contextguard/)
+- **Zero-Upload Browser & Remote ISO 14289-1 (`PDF/UA-1`) File Inspector:** [https://secondforeman.com/bidradar/pdf-ua-file-inspector/](https://secondforeman.com/bidradar/pdf-ua-file-inspector/)
+- **Live GitHub `owner/repo` Token-Burn & Prompt-Injection Scanner:** [https://secondforeman.com/contextguard/repo-scanner/](https://secondforeman.com/contextguard/repo-scanner/)
 - **Live ADA Title II Website & Linked-PDF Exposure Scanner:** [https://secondforeman.com/bidradar/ada-website-pdf-scanner/](https://secondforeman.com/bidradar/ada-website-pdf-scanner/)
 - **Free Unison Marketplace & Federal `$15k` GPC Margin Calculator:** [https://secondforeman.com/bidradar/unison-gpc-margin-calculator/](https://secondforeman.com/bidradar/unison-gpc-margin-calculator/)
 - **Free AI-Coding Compaction & Prompt-Cache Cost Calculator:** [https://secondforeman.com/contextguard/token-burn-calculator/](https://secondforeman.com/contextguard/token-burn-calculator/)
@@ -101,7 +105,7 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 - **SignalClip — B2B Directory, Table, Bulk PDF & Buyer-Signal Extractor (Chrome MV3):** [https://secondforeman.com/signalclip/](https://secondforeman.com/signalclip/)
 - **ADA Title II & ISO 14289-1 (`PDF/UA-1`) GitHub Action:** [oneandroid-max/pdf-ua-audit-action](https://github.com/oneandroid-max/pdf-ua-audit-action)
 
-Set `SECOND_FOREMAN_PRO_KEY="SC1...."` in your shell or `.mcp.json` `env` block to unlock unlimited multi-file JSONL transcript forensics, Pro `.mcp.json`/CI workflow generation, `500`-PDF live webpage CSV exports, Unison Bid CSV exports, and unredacted [BidRadar](https://secondforeman.com/bidradar/) direct buyer emails (`$29/mo` or `$149/yr` instant Stripe checkout at [secondforeman.com/contextguard/#pricing](https://secondforeman.com/contextguard/#pricing)).
+Set `SECOND_FOREMAN_PRO_KEY="SC1...."` in your shell or `.mcp.json` `env` block to unlock unlimited multi-file JSONL transcript forensics, Pro `.mcp.json`/CI workflow generation, `500`-PDF folder batch CSV exports, compiled `<5 KB START.md` repo downloads, Unison Bid CSV exports, and unredacted [BidRadar](https://secondforeman.com/bidradar/) direct buyer emails (`$29/mo` or `$149/yr` instant Stripe checkout at [secondforeman.com/contextguard/#pricing](https://secondforeman.com/contextguard/#pricing)).
 
 ---
 
