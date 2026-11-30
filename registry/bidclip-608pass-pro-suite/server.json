@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.oneandroid-max/bidclip-608pass-pro-suite",
+  "title": "BidClip GovCon Capture & 608Pass EPA 608 A2L Exam MCP Suite",
+  "description": "Search async GovCon RFPs & micro-purchases with BidClip and run 2026 608Pass EPA 608 A2L tools.",
+  "websiteUrl": "https://secondforeman.com/bidradar/",
+  "repository": {
+    "url": "https://github.com/oneandroid-max/contextguard-mcp",
+    "source": "github"
+  },
+  "version": "1.6.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://secondforeman.com/api/mcp"
+    }
+  ]
+}

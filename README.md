@@ -74,7 +74,7 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 }
 ```
 
-### Exposed MCP Tools (`v1.5.0` — `13` Read-Only & Annotated Tools)
+### Exposed MCP Tools (`v1.6.0` — `14` Read-Only & Annotated Tools)
 
 | Tool | What It Does |
 | --- | --- |
@@ -84,7 +84,8 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 | `contextguard_scan_public_repo` | Live GitHub `owner/repo` scanner auditing `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `.windsurfrules`, `.clinerules`, and `.github/copilot-instructions.md` for startup token burn & hidden bidi/zero-width Unicode prompt injection. |
 | `bidradar_search_public_bids` | Searches live written/async public-sector RFPs, sub-threshold P-Card quotes, and ADA Title II PDF/web opportunities via [BidRadar](https://secondforeman.com/bidradar/). |
 | `ada_audit_eaa_en301549` | SSRF-hardened **European Accessibility Act (`Directive (EU) 2019/882`) & `EN 301 549` (`v3.2.1` OJEU & `v4.1.1` Sept 2026 `WCAG 2.2 AA`)** auditor for both `https://` webpages (`Clause 9` + linked PDFs) and `https://` PDFs (`Clause 10` + `/FlateDecode`), generating a `16`-clause **Annex V Automated Technical Self-Assessment Draft**. |
-| `ada_estimate_pdf_ua_remediation` | Estimates DOJ `28 CFR Part 35` ADA Title II `PDF/UA-1` & `WCAG 2.1 AA` remediation cost and `$15k` Federal GPC / `$25k` State P-Card eligibility. |
+| `ada_triage_28cfr35_exceptions` | Operational **DOJ ADA Title II Subpart H (`28 CFR §§ 35.104, 35.201(a)–(e), 35.204, 35.205` & `91 FR 20902`)** triage calculator evaluating all `5` statutory exceptions (`4`-condition Archived Web Content, Preexisting PDFs/Docs, Independent Third-Party Posts, Individualized Secured Docs, Preexisting Social Posts), `§ 35.204` Undue-Burden procedural completeness, and `§ 35.205` `4`-factor minimal-impact equivalence *(operational triage worksheet — not legal advice)*. |
+| `ada_estimate_pdf_ua_remediation` | Estimates DOJ `28 CFR Part 35 Subpart H` (`91 FR 20902` — `April 26, 2027` / `April 26, 2028`) ADA Title II `PDF/UA-1` & `WCAG 2.1 AA` remediation cost and `$15k` Federal GPC / `$25k` State P-Card eligibility. |
 | `ada_audit_public_webpage` | SSRF-hardened read-only `WCAG 2.2 AA` & linked-PDF quick audit on any public `https://` webpage (`lang`, `title`, `h1`, `img[alt]`, `iframe[title]`, `.pdf` count). |
 | `ada_inspect_public_pdf_ua` | SSRF-hardened ISO 14289-1 (`PDF/UA-1`) & WCAG 2.1 AA binary PDF inspector checking `/MarkInfo`, `/StructTreeRoot`, `pdfuaid:part=1` XMP, `/Lang`, `/DisplayDocTitle`, raster scan OCR flags, and `$1.50/$3.00` remediation cost. |
 | `ada_inspect_acroform_and_vpat` | SSRF-hardened fillable PDF `/AcroForm` (`/TU` accessible tooltips, `/Tabs /S` order, `/XFA` lockout) auditor and `14`-criterion **ITI VPAT 2.5 Automated Technical Self-Assessment Draft** generator (Section 508, HHS Section 504 `91 FR 25496`, DOJ Title II, Colorado `HB21-1110`). |
@@ -94,7 +95,7 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 
 ---
 
-## Browser Workbench, 10 Free Interactive Calculators/Scanners, Chrome MV3 & Pro Suite
+## Browser Workbench, Free Interactive Calculators/Scanners, Chrome MV3 & Pro Suite
 
 - **Official Chrome Web Store Extension (`ContextGuard v1.0.0`, 1-Click Install):** [https://chromewebstore.google.com/detail/chdlakehgngdamohjclpefafedagegom](https://chromewebstore.google.com/detail/chdlakehgngdamohjclpefafedagegom) · **Browser Workbench:** [https://secondforeman.com/contextguard/](https://secondforeman.com/contextguard/)
 - **Zero-Upload European Accessibility Act (EAA) & `EN 301 549` (`v3.2.1` & `v4.1.1`) Web + PDF Auditor:** [https://secondforeman.com/bidradar/eaa-en-301-549-auditor/](https://secondforeman.com/bidradar/eaa-en-301-549-auditor/)
@@ -104,7 +105,7 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 - **Live ADA Title II Website & Linked-PDF Exposure Scanner:** [https://secondforeman.com/bidradar/ada-website-pdf-scanner/](https://secondforeman.com/bidradar/ada-website-pdf-scanner/)
 - **Free Unison Marketplace & Federal `$15k` GPC Margin Calculator:** [https://secondforeman.com/bidradar/unison-gpc-margin-calculator/](https://secondforeman.com/bidradar/unison-gpc-margin-calculator/)
 - **Free AI-Coding Compaction & Prompt-Cache Cost Calculator:** [https://secondforeman.com/contextguard/token-burn-calculator/](https://secondforeman.com/contextguard/token-burn-calculator/)
-- **Free ADA Title II PDF/UA-1 & WCAG 2.1 AA Budget Estimator:** [https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/](https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/)
+- **Free ADA Title II PDF/UA-1 & WCAG 2.1 AA Budget Estimator (`91 FR 20902`):** [https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/](https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/)
 - **Free 2026 EPA Section 608 & AIM Act A2L Leak-Rate Calculator:** [https://secondforeman.com/epa-608-practice-test/leak-rate-calculator/](https://secondforeman.com/epa-608-practice-test/leak-rate-calculator/)
 - **Free 2026 HVAC `R-454B` & `R-32` Superheat, Subcooling & Glide Calculator:** [https://secondforeman.com/epa-608-practice-test/superheat-subcooling-calculator/](https://secondforeman.com/epa-608-practice-test/superheat-subcooling-calculator/)
 - **15-Second Faceless Walkthrough (YouTube Short):** [https://www.youtube.com/shorts/GBZdfj1uS-U](https://www.youtube.com/shorts/GBZdfj1uS-U)
@@ -113,7 +114,7 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 - **SignalClip — B2B Directory, Table, Bulk PDF & Buyer-Signal Extractor ([Chrome Web Store](https://chromewebstore.google.com/detail/gmoeoooobgmecpnikopanmilbebjdphf) · [Web Workbench](https://secondforeman.com/signalclip/))**
 - **ADA Title II & ISO 14289-1 (`PDF/UA-1`) GitHub Action:** [oneandroid-max/pdf-ua-audit-action](https://github.com/oneandroid-max/pdf-ua-audit-action)
 
-Set `SECOND_FOREMAN_PRO_KEY="SC1...."` in your shell or `.mcp.json` `env` block to unlock unlimited multi-file JSONL transcript forensics, Pro `.mcp.json`/CI workflow generation, full 16-clause EAA Annex V & 14-criterion VPAT 2.5 `.md`/`.csv` exports, `500`-PDF folder batch CSV exports, HVAC commissioning CSVs, compiled `<5 KB START.md` repo downloads, Unison Bid CSV exports, and unredacted [BidRadar](https://secondforeman.com/bidradar/) direct buyer emails (`$29/mo` or `$149/yr` instant Stripe checkout with EUR/GBP/CAD/USD Adaptive Pricing at [secondforeman.com/contextguard/#pricing](https://secondforeman.com/contextguard/#pricing)).
+Set `SECOND_FOREMAN_PRO_KEY="SC1...."` in your shell or `.mcp.json` `env` block to unlock unlimited multi-file JSONL transcript forensics, Pro `.mcp.json`/CI workflow generation, full 16-clause EAA Annex V, 14-criterion VPAT 2.5 & DOJ `28 CFR § 35.204` Triage `.md`/`.csv` exports, `500`-PDF folder batch CSV exports, HVAC commissioning CSVs, compiled `<5 KB START.md` repo downloads, Unison Bid CSV exports, and unredacted [BidRadar](https://secondforeman.com/bidradar/) direct buyer emails (`$29/mo` or `$149/yr` instant Stripe checkout with EUR/GBP/CAD/USD Adaptive Pricing at [secondforeman.com/contextguard/#pricing](https://secondforeman.com/contextguard/#pricing)).
 
 ---
 

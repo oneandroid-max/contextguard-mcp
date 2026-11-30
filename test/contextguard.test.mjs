@@ -40,13 +40,13 @@ test('compileSlimArtifacts builds <5 KB START.md and compressWebDocument strips 
   assert.ok(!clip.markdown.includes('const x ='));
 });
 
-test('MCP JSON-RPC handler v1.5.0 answers initialize, tools/list (13 annotated tools), ADA/EAA/EPA/HVAC/GovCon/PDF-UA/AcroForm-VPAT/Repo tools, and SSRF guards', async () => {
+test('MCP JSON-RPC handler v1.6.0 answers initialize, tools/list (14 annotated tools), ADA/28-CFR-35/EAA/EPA/HVAC/GovCon/PDF-UA/AcroForm-VPAT/Repo tools, and SSRF guards', async () => {
   const initRes = await handleMcpRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
   assert.equal(initRes.result.serverInfo.name, 'contextguard-mcp');
-  assert.equal(initRes.result.serverInfo.version, '1.5.0');
+  assert.equal(initRes.result.serverInfo.version, '1.6.0');
 
   const listRes = await handleMcpRequest({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
-  assert.equal(listRes.result.tools.length, 13);
+  assert.equal(listRes.result.tools.length, 14);
   for (const t of listRes.result.tools) {
     assert.equal(t.annotations?.readOnlyHint, true);
     assert.equal(t.annotations?.destructiveHint, false);
@@ -70,6 +70,7 @@ test('MCP JSON-RPC handler v1.5.0 answers initialize, tools/list (13 annotated t
   const adaJson = JSON.parse(adaRes.result.content[0].text);
   assert.equal(adaJson.totalPages, 200);
   assert.equal(adaJson.fitsFederalGpc15k, true);
+  assert.ok(adaJson.deadlineLabel.includes('April 26, 2027') && adaJson.deadlineLabel.includes('91 FR 20902'));
 
   const epaRes = await handleMcpRequest({
     jsonrpc: '2.0',
@@ -355,6 +356,77 @@ test('MCP JSON-RPC handler v1.5.0 answers initialize, tools/list (13 annotated t
   assert.equal(hvacFixedJson.targetSuperheatF, 8.0);
   assert.equal(hvacFixedJson.chargeDiagnosis, 'UNDERCHARGED');
   assert.ok(hvacFixedJson.proCommissioningCsv.includes('R-32'));
+
+  // Tool #14: ada_triage_28cfr35_exceptions (28 CFR § 35.201 5 exceptions, § 35.104 4-condition archive, § 35.204 undue burden, § 35.205 minimal impact)
+  const triageTrap = await handleMcpRequest({
+    jsonrpc: '2.0',
+    id: 140,
+    method: 'tools/call',
+    params: {
+      name: 'ada_triage_28cfr35_exceptions',
+      arguments: {
+        entityName: 'City of Exampleton',
+        entityTier: 'pop_50k_plus',
+        contentCategory: 'conventional_doc',
+        createdBeforeComplianceDate: true,
+        usedForActiveServiceOrProgram: true,
+        retainedExclusivelyForReference: false,
+        unalteredSinceArchiving: true,
+        storedInClearlyIdentifiedArchive: true,
+        docCount: 40,
+        avgPagesPerDoc: 5,
+        scannedSharePct: 25,
+      },
+    },
+  });
+  const triageTrapJson = JSON.parse(triageTrap.result.content[0].text);
+  assert.equal(triageTrapJson.qualifiesFor35201Exception, false, 'Active permit/service PDF placed in /archive/ never qualifies under § 35.201(a) or (b)');
+  assert.equal(triageTrapJson.mustRemediateNowDocs, 40);
+  assert.equal(triageTrapJson.fullWorksheetMarkdown, null);
+  assert.ok(triageTrapJson.scopeDisclaimer.includes('Not legal advice'));
+
+  const triageArchivePro = await handleMcpRequest(
+    {
+      jsonrpc: '2.0',
+      id: 141,
+      method: 'tools/call',
+      params: {
+        name: 'ada_triage_28cfr35_exceptions',
+        arguments: {
+          entityName: 'County Water District',
+          entityTier: 'special_district',
+          contentCategory: 'archived_web_content',
+          createdBeforeComplianceDate: true,
+          usedForActiveServiceOrProgram: false,
+          retainedExclusivelyForReference: true,
+          unalteredSinceArchiving: true,
+          storedInClearlyIdentifiedArchive: true,
+          evaluate35204UndueBurden: true,
+          allProgramResourcesConsidered: true,
+          headOfEntityOrDesigneeNamed: true,
+          writtenStatementOfReasonsPrepared: true,
+          maximumExtentAlternativeActionDefined: true,
+          evaluate35205MinimalImpact: true,
+          timelinessEquivalent: true,
+          privacyEquivalent: true,
+          independenceEquivalent: true,
+          easeOfUseEquivalent: true,
+          docCount: 300,
+          avgPagesPerDoc: 8,
+        },
+      },
+    },
+    { isProOverride: true }
+  );
+  const triageProJson = JSON.parse(triageArchivePro.result.content[0].text);
+  assert.equal(triageProJson.qualifiesFor35201Exception, true);
+  assert.equal(triageProJson.matchedExceptionCode, '28_CFR_35_201_A_ARCHIVED_WEB_CONTENT');
+  assert.equal(triageProJson.exemptQualifyingDocs, 300);
+  assert.equal(triageProJson.mustRemediateNowDocs, 0);
+  assert.equal(triageProJson.undueBurden35204ProceduralComplete, true);
+  assert.equal(triageProJson.minimalImpact35205AllFourMet, true);
+  assert.ok(triageProJson.fullWorksheetMarkdown.includes('28 CFR § 35.204'));
+  assert.ok(triageProJson.fullTriageCsv.includes('28_CFR_35_201_A_ARCHIVED_WEB_CONTENT'));
 });
 
 test('Ed25519 license verifier rejects malformed tokens cleanly', async () => {
@@ -363,14 +435,22 @@ test('Ed25519 license verifier rejects malformed tokens cleanly', async () => {
   assert.ok(estimateTokens('hello world') >= 2);
 });
 
-test('All 22 OIDC MCP Registry descriptors meet Official MCP Registry schema bounds and README links live Chrome Web Store items', async () => {
+test('All 26 OIDC MCP Registry descriptors meet Official MCP Registry schema bounds and README links live Chrome Web Store items', async () => {
   const fs = await import('node:fs');
   const path = await import('node:path');
   const repoRoot = path.resolve(import.meta.dirname, '..');
   const regDir = path.join(repoRoot, 'registry');
   const dirs = fs.readdirSync(regDir).filter((d) => fs.statSync(path.join(regDir, d)).isDirectory()).sort();
-  assert.equal(dirs.length, 22);
-  for (const must of ['bfsg-barrierefreiheit-annex-v', 'r-454b-r-32-aim-act-pt-chart', 'signalclip-b2b-pdf-extractor']) {
+  assert.equal(dirs.length, 26);
+  for (const must of [
+    'bfsg-barrierefreiheit-annex-v',
+    'r-454b-r-32-aim-act-pt-chart',
+    'signalclip-b2b-pdf-extractor',
+    'vpat-2-5-acr-wcag-2-1-auditor',
+    '28-cfr-35-undue-burden-archived-pdf',
+    'european-accessibility-act-eu',
+    'bidclip-608pass-pro-suite',
+  ]) {
     assert.ok(dirs.includes(must), `missing registry/${must}`);
   }
   for (const dir of dirs) {
@@ -378,10 +458,12 @@ test('All 22 OIDC MCP Registry descriptors meet Official MCP Registry schema bou
     assert.equal(spec.name, `io.github.oneandroid-max/${dir}`);
     assert.ok(spec.name.length <= 64, `${spec.name} exceeds 64 chars`);
     assert.ok(spec.description.length <= 100, `${spec.name} description exceeds 100 chars`);
+    assert.equal(spec.version, '1.6.0', `${spec.name} version must be 1.6.0`);
     assert.ok(spec.websiteUrl.startsWith('https://secondforeman.com/'));
     assert.equal(spec.remotes[0].url, 'https://secondforeman.com/api/mcp');
   }
   const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
   assert.ok(readme.includes('https://chromewebstore.google.com/detail/chdlakehgngdamohjclpefafedagegom'));
   assert.ok(readme.includes('https://chromewebstore.google.com/detail/gmoeoooobgmecpnikopanmilbebjdphf'));
+  assert.ok(readme.includes('ada_triage_28cfr35_exceptions'));
 });
