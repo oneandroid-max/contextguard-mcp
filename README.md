@@ -6,6 +6,9 @@
 [![Node.js >= 20](https://img.shields.io/badge/Node-%3E%3D20.0.0-brightgreen.svg)](https://nodejs.org)
 [![Live Web Workbench](https://img.shields.io/badge/Web_Workbench-secondforeman.com%2Fcontextguard-0b1220)](https://secondforeman.com/contextguard/)
 [![Official MCP Registry](https://img.shields.io/badge/MCP_Registry-com.secondforeman%2Fcontextguard-1d4ed8)](https://registry.modelcontextprotocol.io/v0.1/servers?search=com.secondforeman)
+[![ContextGuard MCP server](https://glama.ai/mcp/servers/oneandroid-max/contextguard-mcp/badges/score.svg)](https://glama.ai/mcp/servers/oneandroid-max/contextguard-mcp)
+[![ContextGuard MCP connector](https://glama.ai/mcp/connectors/com.secondforeman/contextguard/badges/score.svg)](https://glama.ai/mcp/connectors/com.secondforeman/contextguard)
+[![BidRadar MCP connector](https://glama.ai/mcp/connectors/com.secondforeman/bidradar/badges/score.svg)](https://glama.ai/mcp/connectors/com.secondforeman/bidradar)
 [![15s YouTube Demo](https://img.shields.io/badge/YouTube_Short-15s_Demo-dc2626)](https://www.youtube.com/shorts/GBZdfj1uS-U)
 [![Verified on TrustMRR](https://img.shields.io/badge/TrustMRR-Stripe_Verified-059669)](https://trustmrr.com/startup/second-foreman-llc)
 
