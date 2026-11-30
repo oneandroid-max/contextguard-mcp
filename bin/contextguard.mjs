@@ -85,7 +85,7 @@ async function resolveProStatus() {
 }
 
 function estimateAdaPdfRemediation(args = {}) {
-  const tier = ['pop_50k_plus', 'pop_under_50k', 'commercial_508'].includes(args.entityTier)
+  const tier = ['pop_50k_plus', 'pop_under_50k', 'special_district', 'commercial_508'].includes(args.entityTier)
     ? args.entityTier
     : 'pop_50k_plus';
   const pdfCount = Math.max(1, Math.min(100000, Math.round(Number(args.pdfCount) || 50)));
@@ -108,10 +108,10 @@ function estimateAdaPdfRemediation(args = {}) {
   );
   const deadlineLabel =
     tier === 'pop_50k_plus'
-      ? 'April 24, 2026 (28 CFR Part 35 — State & Local >= 50,000 pop. — ACTIVE NOW)'
-      : tier === 'pop_under_50k'
-        ? 'April 26, 2027 (28 CFR Part 35 — Under 50,000 pop. & Special Districts)'
-        : 'Immediate (Section 508 / WCAG 2.1 AA Procurement & Vendor Gate)';
+      ? 'April 26, 2027 (28 CFR Part 35 Subpart H / 91 FR 20902 — State & Local >= 50,000 pop.; general Title II duties active now)'
+      : tier === 'pop_under_50k' || tier === 'special_district'
+        ? 'April 26, 2028 (28 CFR Part 35 Subpart H / 91 FR 20902 — Under 50,000 pop. & Special Districts; general Title II duties active now)'
+        : 'Immediate (Revised Section 508 / WCAG 2.1 AA Procurement & Vendor Gate)';
 
   return {
     entityTier: tier,
@@ -129,6 +129,337 @@ function estimateAdaPdfRemediation(args = {}) {
     fitsOklahomaStatePCard25k: automatedHybridUsd <= 25000,
     freePage1ProofUrl: 'https://secondforeman.com/pdf-remediation/',
     calculatorUrl: 'https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/',
+    exceptionsWorkbenchUrl: 'https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/',
+    proMonthlyCheckoutUrl: 'https://buy.stripe.com/bJeaEWbzU1Cd3Lt3wsfUQ05',
+    proAnnualCheckoutUrl: 'https://buy.stripe.com/8x214meM6cgRchZ1okfUQ06',
+  };
+}
+
+function sanitizeMdInline(val) {
+  return String(val ?? '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\|/g, '\\|')
+    .trim();
+}
+
+function sanitizeCsvCell(val) {
+  const raw = String(val ?? '').replace(/[\r\n]+/g, ' ').trim();
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+function triageAda28Cfr35Exceptions(args = {}, { isPro = false } = {}) {
+  for (const strKey of ['entityName', 'entityTier', 'contentCategory', 'proKey']) {
+    if (args[strKey] !== undefined && typeof args[strKey] !== 'string') {
+      throw new Error(`Invalid params: "${strKey}" must be a string.`);
+    }
+  }
+  for (const numKey of ['docCount', 'avgPagesPerDoc', 'scannedSharePct', 'acroFormCount']) {
+    if (args[numKey] !== undefined && (typeof args[numKey] !== 'number' || !Number.isFinite(args[numKey]))) {
+      throw new Error(`Invalid params: "${numKey}" must be a finite number.`);
+    }
+  }
+  const boolKeys = [
+    'createdBeforeComplianceDate',
+    'usedForActiveServiceOrProgram',
+    'retainedExclusivelyForReference',
+    'unalteredSinceArchiving',
+    'storedInClearlyIdentifiedArchive',
+    'underContractualOrLicensingArrangement',
+    'individualizedToSpecificPersonOrAccount',
+    'passwordProtectedOrSecured',
+    'evaluate35204UndueBurden',
+    'allProgramResourcesConsidered',
+    'headOfEntityOrDesigneeNamed',
+    'writtenStatementOfReasonsPrepared',
+    'maximumExtentAlternativeActionDefined',
+    'evaluate35205MinimalImpact',
+    'timelinessEquivalent',
+    'privacyEquivalent',
+    'independenceEquivalent',
+    'easeOfUseEquivalent',
+  ];
+  for (const bKey of boolKeys) {
+    if (args[bKey] !== undefined && typeof args[bKey] !== 'boolean') {
+      throw new Error(`Invalid params: "${bKey}" must be a boolean.`);
+    }
+  }
+
+  const validTiers = ['pop_50k_plus', 'pop_under_50k', 'special_district'];
+  const entityTier = args.entityTier ? args.entityTier.trim() : 'pop_50k_plus';
+  if (!validTiers.includes(entityTier)) {
+    throw new Error(`Invalid params: "entityTier" must be one of ${validTiers.join(', ')}.`);
+  }
+
+  const validCategories = [
+    'archived_web_content',
+    'conventional_doc',
+    'third_party_content',
+    'individualized_secured_doc',
+    'preexisting_social_post',
+    'active_web_or_doc',
+  ];
+  const contentCategory = args.contentCategory ? args.contentCategory.trim() : 'conventional_doc';
+  if (!validCategories.includes(contentCategory)) {
+    throw new Error(`Invalid params: "contentCategory" must be one of ${validCategories.join(', ')}.`);
+  }
+
+  const entityName = sanitizeMdInline(args.entityName || 'Public Entity').slice(0, 160) || 'Public Entity';
+  const complianceDateLabel =
+    entityTier === 'pop_50k_plus'
+      ? 'April 26, 2027 (28 CFR § 35.200(b)(1) as amended by 91 FR 20902 — >= 50,000 pop.)'
+      : 'April 26, 2028 (28 CFR § 35.200(b)(2) as amended by 91 FR 20902 — < 50,000 pop. & Special Districts)';
+
+  const createdBeforeComplianceDate = Boolean(args.createdBeforeComplianceDate ?? false);
+  const usedForActiveServiceOrProgram = Boolean(args.usedForActiveServiceOrProgram ?? true);
+  const retainedExclusivelyForReference = Boolean(args.retainedExclusivelyForReference ?? false);
+  const unalteredSinceArchiving = Boolean(args.unalteredSinceArchiving ?? false);
+  const storedInClearlyIdentifiedArchive = Boolean(args.storedInClearlyIdentifiedArchive ?? false);
+  const underContractualOrLicensingArrangement = Boolean(args.underContractualOrLicensingArrangement ?? true);
+  const individualizedToSpecificPersonOrAccount = Boolean(args.individualizedToSpecificPersonOrAccount ?? false);
+  const passwordProtectedOrSecured = Boolean(args.passwordProtectedOrSecured ?? false);
+
+  let qualifiesFor35201Exception = false;
+  let matchedExceptionCode = 'NONE';
+  let matchedExceptionCitation = 'None — Full WCAG 2.1 Level AA / PDF/UA-1 conformance required under 28 CFR § 35.200';
+  const disqualifyingReasons = [];
+  const checkRows = [];
+
+  if (contentCategory === 'archived_web_content') {
+    const c1 = createdBeforeComplianceDate;
+    const c2 = retainedExclusivelyForReference && !usedForActiveServiceOrProgram;
+    const c3 = storedInClearlyIdentifiedArchive;
+    const c4 = unalteredSinceArchiving;
+    checkRows.push(
+      { rule: '28 CFR § 35.104(1) Pre-Compliance Creation / Physical Reproduction', status: c1 ? 'MET' : 'FAILED', detail: c1 ? 'Created before Subpart H compliance date (or reproduces pre-compliance physical media).' : 'Content created on or after compliance date fails § 35.104(1).' },
+      { rule: '28 CFR § 35.104(2) Retained Exclusively for Reference/Research/Recordkeeping', status: c2 ? 'MET' : 'FAILED', detail: c2 ? 'Not used to apply for, access, or participate in active public programs.' : 'Active program/service documents never qualify as archived web content even if placed in /archive/.' },
+      { rule: '28 CFR § 35.104(3) Stored in Dedicated, Clearly Identified Archive Area', status: c3 ? 'MET' : 'FAILED', detail: c3 ? 'Kept in a special area clearly labeled as archived content.' : 'Mixed into live navigation/pages without dedicated archive segregation.' },
+      { rule: '28 CFR § 35.104(4) Unaltered & Unupdated Since Archiving', status: c4 ? 'MET' : 'FAILED', detail: c4 ? 'Zero edits since archiving.' : 'Post-archive edits forfeit the § 35.201(a) archived web content exception.' }
+    );
+    if (!c1) disqualifyingReasons.push('Fails § 35.104(1): not created before applicable Subpart H compliance date.');
+    if (!c2) disqualifyingReasons.push('Fails § 35.104(2): used for an active service/program or not retained solely for reference/research/recordkeeping.');
+    if (!c3) disqualifyingReasons.push('Fails § 35.104(3): not stored in a dedicated, clearly identified archive area.');
+    if (!c4) disqualifyingReasons.push('Fails § 35.104(4): altered or updated after archiving.');
+    if (c1 && c2 && c3 && c4) {
+      qualifiesFor35201Exception = true;
+      matchedExceptionCode = '28_CFR_35_201_A_ARCHIVED_WEB_CONTENT';
+      matchedExceptionCitation = '28 CFR § 35.201(a) & § 35.104 — Archived Web Content (all 4 statutory conditions met)';
+    }
+  } else if (contentCategory === 'conventional_doc') {
+    const c1 = createdBeforeComplianceDate;
+    const c2 = !usedForActiveServiceOrProgram;
+    checkRows.push(
+      { rule: '28 CFR § 35.201(b) Preexisting Conventional Electronic Document (PDF/Word/Excel/PPT)', status: c1 ? 'MET' : 'FAILED', detail: c1 ? 'Available on web/mobile before Subpart H compliance date.' : 'Posted on or after compliance date — must meet WCAG 2.1 AA.' },
+      { rule: '28 CFR § 35.201(b) Active Program / Service Carve-Out', status: c2 ? 'MET' : 'FAILED', detail: c2 ? 'Not currently used to apply for, gain access to, or participate in any public program/service.' : 'Currently used to apply for, access, or participate in services/programs — exception barred.' }
+    );
+    if (!c1) disqualifyingReasons.push('Fails § 35.201(b): document was not posted prior to the Subpart H compliance date.');
+    if (!c2) disqualifyingReasons.push('Fails § 35.201(b): document is currently used to apply for, gain access to, or participate in public services/programs.');
+    if (c1 && c2) {
+      qualifiesFor35201Exception = true;
+      matchedExceptionCode = '28_CFR_35_201_B_PREEXISTING_CONVENTIONAL_DOC';
+      matchedExceptionCitation = '28 CFR § 35.201(b) — Preexisting Conventional Electronic Documents';
+    }
+  } else if (contentCategory === 'third_party_content') {
+    const c1 = !underContractualOrLicensingArrangement;
+    checkRows.push({
+      rule: '28 CFR § 35.201(c) Independent Third-Party Posting (No Contract/License)',
+      status: c1 ? 'MET' : 'FAILED',
+      detail: c1 ? 'Posted independently by an external third party without contractual, licensing, or other arrangement.' : 'Vendor/contractor/SaaS content posted under contract or license is NOT exempt under § 35.201(c).',
+    });
+    if (!c1) disqualifyingReasons.push('Fails § 35.201(c): content posted under a contractual, licensing, or vendor arrangement with the public entity is never exempt.');
+    if (c1) {
+      qualifiesFor35201Exception = true;
+      matchedExceptionCode = '28_CFR_35_201_C_THIRD_PARTY_CONTENT';
+      matchedExceptionCitation = '28 CFR § 35.201(c) — Content Posted by an Independent Third Party';
+    }
+  } else if (contentCategory === 'individualized_secured_doc') {
+    const c1 = individualizedToSpecificPersonOrAccount;
+    const c2 = passwordProtectedOrSecured;
+    checkRows.push(
+      { rule: '28 CFR § 35.201(d) Individualized to Specific Person, Property, or Account', status: c1 ? 'MET' : 'FAILED', detail: c1 ? 'Conventional document pertains to a specific individual, property, or account (e.g., utility bill, tax notice).' : 'General-audience or blank form PDF is not individualized.' },
+      { rule: '28 CFR § 35.201(d) Password-Protected or Otherwise Secured', status: c2 ? 'MET' : 'FAILED', detail: c2 ? 'Delivered behind authenticated/password-protected portal.' : 'Publicly downloadable URL fails § 35.201(d) security requirement.' }
+    );
+    if (!c1) disqualifyingReasons.push('Fails § 35.201(d): document is not individualized to a specific person, property, or account.');
+    if (!c2) disqualifyingReasons.push('Fails § 35.201(d): document is not password-protected or otherwise secured.');
+    if (c1 && c2) {
+      qualifiesFor35201Exception = true;
+      matchedExceptionCode = '28_CFR_35_201_D_INDIVIDUALIZED_SECURED_DOC';
+      matchedExceptionCitation = '28 CFR § 35.201(d) — Individualized, Password-Protected Conventional Electronic Documents';
+    }
+  } else if (contentCategory === 'preexisting_social_post') {
+    const c1 = createdBeforeComplianceDate;
+    checkRows.push({
+      rule: '28 CFR § 35.201(e) Preexisting Social Media Post',
+      status: c1 ? 'MET' : 'FAILED',
+      detail: c1 ? 'Social media post published prior to Subpart H compliance date.' : 'Social media posts published on or after compliance date require captions/alt text.',
+    });
+    if (!c1) disqualifyingReasons.push('Fails § 35.201(e): social media post was published on or after the Subpart H compliance date.');
+    if (c1) {
+      qualifiesFor35201Exception = true;
+      matchedExceptionCode = '28_CFR_35_201_E_PREEXISTING_SOCIAL_POST';
+      matchedExceptionCitation = '28 CFR § 35.201(e) — Preexisting Social Media Posts';
+    }
+  } else {
+    checkRows.push({
+      rule: '28 CFR § 35.200 Active Web Content & Public Program Documents',
+      status: 'FAILED',
+      detail: 'Active web pages, online forms, and current program PDFs require full WCAG 2.1 Level AA conformance.',
+    });
+    disqualifyingReasons.push('Active web content and active public-service documents are outside 28 CFR § 35.201(a)–(e) exceptions.');
+  }
+
+  const evaluate35204UndueBurden = Boolean(args.evaluate35204UndueBurden ?? false);
+  const allProgramResourcesConsidered = Boolean(args.allProgramResourcesConsidered ?? false);
+  const headOfEntityOrDesigneeNamed = Boolean(args.headOfEntityOrDesigneeNamed ?? false);
+  const writtenStatementOfReasonsPrepared = Boolean(args.writtenStatementOfReasonsPrepared ?? false);
+  const maximumExtentAlternativeActionDefined = Boolean(args.maximumExtentAlternativeActionDefined ?? false);
+  const undueBurden35204ProceduralComplete =
+    evaluate35204UndueBurden &&
+    allProgramResourcesConsidered &&
+    headOfEntityOrDesigneeNamed &&
+    writtenStatementOfReasonsPrepared &&
+    maximumExtentAlternativeActionDefined;
+
+  if (evaluate35204UndueBurden) {
+    checkRows.push(
+      { rule: '28 CFR § 35.204 All Program/Service Funding & Operational Resources Considered', status: allProgramResourcesConsidered ? 'MET' : 'FAILED', detail: allProgramResourcesConsidered ? 'Evaluated against all resources available to fund and operate the program/service (not just IT discretionary line).' : 'Must evaluate all resources available to the service, program, or activity — not an isolated IT budget.' },
+      { rule: '28 CFR § 35.204 Determination by Head of Public Entity or Designee', status: headOfEntityOrDesigneeNamed ? 'MET' : 'FAILED', detail: headOfEntityOrDesigneeNamed ? 'Authorized head of public entity or formal designee identified.' : 'Missing authorized head-of-entity or designee decision-maker.' },
+      { rule: '28 CFR § 35.204 Formal Written Statement of Reasons Prepared', status: writtenStatementOfReasonsPrepared ? 'MET' : 'FAILED', detail: writtenStatementOfReasonsPrepared ? 'Written statement of factual/financial reasons drafted for record.' : '§ 35.204 requires a written statement of the reasons for reaching the conclusion.' },
+      { rule: '28 CFR § 35.204 Maximum-Extent Alternative Accessibility Action Defined', status: maximumExtentAlternativeActionDefined ? 'MET' : 'FAILED', detail: maximumExtentAlternativeActionDefined ? 'Alternative action ensuring disability access to maximum non-burdensome extent documented.' : 'Must document alternative action providing program benefits to the maximum extent possible.' }
+    );
+  }
+
+  const evaluate35205MinimalImpact = Boolean(args.evaluate35205MinimalImpact ?? false);
+  const timelinessEquivalent = Boolean(args.timelinessEquivalent ?? false);
+  const privacyEquivalent = Boolean(args.privacyEquivalent ?? false);
+  const independenceEquivalent = Boolean(args.independenceEquivalent ?? false);
+  const easeOfUseEquivalent = Boolean(args.easeOfUseEquivalent ?? false);
+  const minimalImpact35205AllFourMet =
+    evaluate35205MinimalImpact &&
+    timelinessEquivalent &&
+    privacyEquivalent &&
+    independenceEquivalent &&
+    easeOfUseEquivalent;
+
+  if (evaluate35205MinimalImpact) {
+    checkRows.push({
+      rule: '28 CFR § 35.205 Minimal-Impact 4-Factor Equivalence (Timeliness, Privacy, Independence, Ease of Use)',
+      status: minimalImpact35205AllFourMet ? 'MET' : 'FAILED',
+      detail: `Timeliness: ${timelinessEquivalent ? 'Yes' : 'No'}, Privacy: ${privacyEquivalent ? 'Yes' : 'No'}, Independence: ${independenceEquivalent ? 'Yes' : 'No'}, Ease of Use: ${easeOfUseEquivalent ? 'Yes' : 'No'}.`,
+    });
+  }
+
+  const docCount = Math.max(0, Math.min(100000, Math.round(Number(args.docCount ?? 25))));
+  const avgPagesPerDoc = Math.max(1, Math.min(2000, Math.round(Number(args.avgPagesPerDoc ?? 5))));
+  const scannedSharePct = Math.max(0, Math.min(100, Number(args.scannedSharePct ?? 20)));
+  const acroFormCount = Math.max(0, Math.min(docCount, Math.round(Number(args.acroFormCount ?? 0))));
+
+  const exemptQualifyingDocs = qualifiesFor35201Exception ? docCount : 0;
+  const mustRemediateNowDocs = docCount - exemptQualifyingDocs;
+  const mustRemediatePages = mustRemediateNowDocs * avgPagesPerDoc;
+  const scannedPages = Math.round(mustRemediatePages * (scannedSharePct / 100));
+  const bornDigitalPages = Math.max(0, mustRemediatePages - scannedPages);
+  const activeFormDocs = qualifiesFor35201Exception ? 0 : acroFormCount;
+  const estimatedRemediationUsd =
+    mustRemediateNowDocs === 0
+      ? 0
+      : Math.max(25, Math.round((bornDigitalPages * 1.5 + scannedPages * 3.0 + activeFormDocs * 40) * 100) / 100);
+
+  const scopeDisclaimer =
+    'Operational technical triage worksheet — Not legal advice. Determinations under 28 CFR §§ 35.201, 35.204, and 35.205 require review by the public entity’s legal counsel, and any § 35.204 undue burden or fundamental alteration determination requires a formal written statement by the head of the public entity or their designee.';
+  const individualRequestDutyNote =
+    'Even when a 28 CFR § 35.201(a)–(e) Subpart H exception applies, 28 CFR § 35.160 (Effective Communication) and § 35.130 still require providing an accessible format promptly and free of charge upon an individual request.';
+
+  const mdHeader = [
+    `# DOJ ADA Title II (28 CFR Part 35 Subpart H / 91 FR 20902) — Operational Exceptions & § 35.204 Triage Record Draft`,
+    `- **Public Entity:** ${entityName}`,
+    `- **Subpart H Compliance Tier:** ${complianceDateLabel}`,
+    `- **Content Category Evaluated:** \`${contentCategory}\` (${docCount} document(s), ~${avgPagesPerDoc} pages/doc)`,
+    `- **28 CFR § 35.201 Exception Result:** **${qualifiesFor35201Exception ? `QUALIFIES (${matchedExceptionCode})` : 'DOES NOT QUALIFY — REMEDIATE TO WCAG 2.1 AA / PDF/UA-1'}**`,
+    `- **Active Remediation Scope:** ${mustRemediateNowDocs} document(s) (${mustRemediatePages} pages; Est. Second Foreman PDF/UA-1 remediation: $${estimatedRemediationUsd})`,
+    `- **28 CFR § 35.204 Undue Burden Procedural Check:** ${evaluate35204UndueBurden ? (undueBurden35204ProceduralComplete ? 'All 4 procedural elements documented (counsel & head-of-entity sign-off required)' : 'INCOMPLETE — missing mandatory § 35.204 procedural elements') : 'Not invoked'}`,
+    `- **28 CFR § 35.205 Minimal-Impact 4-Factor Check:** ${evaluate35205MinimalImpact ? (minimalImpact35205AllFourMet ? 'All 4 equivalence factors marked met' : 'DOES NOT MEET all 4 equivalence factors') : 'Not invoked'}`,
+    `- **Effective Communication Reminder:** ${individualRequestDutyNote}`,
+    `- **Scope & Non-Legal-Advice Notice:** ${scopeDisclaimer}`,
+    ``,
+    `## Statutory Condition Matrix`,
+    `| Regulatory Requirement | Automated Triage Status | Operational Observation |`,
+    `| :--- | :--- | :--- |`,
+  ];
+  const fmtCheckRows = (rows) =>
+    rows.map((r) => `| ${sanitizeMdInline(r.rule)} | **${r.status}** | ${sanitizeMdInline(r.detail)} |`);
+
+  const previewWorksheetMarkdown = [
+    ...mdHeader,
+    ...fmtCheckRows(checkRows.slice(0, 2)),
+    `| ... *(Full 28 CFR §§ 35.201 / 35.204 Head-of-Entity Written Statement Draft & § 35.205 Matrix)* | *Pro Unlock* | *Unlock downloadable .md record & .csv inventory log with Second Foreman Pro ($29/mo or $149/yr).* |`,
+  ].join('\n');
+
+  const fullWorksheetMarkdown = isPro
+    ? [
+        ...mdHeader,
+        ...fmtCheckRows(checkRows),
+        ``,
+        `## Draft 28 CFR § 35.204 Head-of-Entity / Designee Written Statement Structure (For Legal Counsel Review)`,
+        `1. **Service, Program, or Activity:** [Insert department/program name at ${entityName}]`,
+        `2. **All Available Program Resources Considered (§ 35.204):** [${allProgramResourcesConsidered ? 'Documented' : 'REQUIRED — insert total program funding & operational resources evaluated'}]`,
+        `3. **Factual Reasons Fundamental Alteration or Undue Financial/Administrative Burden Would Result:** [Insert specific technical/financial basis reviewed with counsel]`,
+        `4. **Maximum-Extent Accessible Alternative Action (§ 35.204 & § 35.160):** [Insert immediate accessible-format fulfillment workflow, contact email/phone, and turnaround SLA]`,
+        `5. **Authorized Decision-Maker (Head of Public Entity or Designee):** [Name & Title — Natural-Person Signature & Date Required]`,
+      ].join('\n')
+    : null;
+
+  const fullTriageCsv = isPro
+    ? [
+        'entity_name,entity_tier,compliance_date,content_category,qualifies_35_201,matched_exception_code,doc_count,exempt_docs,must_remediate_docs,estimated_remediation_usd,undue_burden_35_204_procedural_complete,minimal_impact_35_205_all_four_met',
+        [
+          sanitizeCsvCell(entityName),
+          sanitizeCsvCell(entityTier),
+          sanitizeCsvCell(complianceDateLabel),
+          sanitizeCsvCell(contentCategory),
+          sanitizeCsvCell(qualifiesFor35201Exception),
+          sanitizeCsvCell(matchedExceptionCode),
+          sanitizeCsvCell(docCount),
+          sanitizeCsvCell(exemptQualifyingDocs),
+          sanitizeCsvCell(mustRemediateNowDocs),
+          sanitizeCsvCell(estimatedRemediationUsd),
+          sanitizeCsvCell(undueBurden35204ProceduralComplete),
+          sanitizeCsvCell(minimalImpact35205AllFourMet),
+        ].join(','),
+      ].join('\n')
+    : null;
+
+  return {
+    entityName,
+    entityTier,
+    complianceDateLabel,
+    contentCategory,
+    isPro,
+    qualifiesFor35201Exception,
+    matchedExceptionCode,
+    matchedExceptionCitation,
+    disqualifyingReasons,
+    docCount,
+    avgPagesPerDoc,
+    exemptQualifyingDocs,
+    mustRemediateNowDocs,
+    mustRemediatePages,
+    estimatedRemediationUsd,
+    fitsFederalGpc15k: estimatedRemediationUsd <= 15000,
+    fitsOklahomaStatePCard25k: estimatedRemediationUsd <= 25000,
+    evaluate35204UndueBurden,
+    undueBurden35204ProceduralComplete,
+    evaluate35205MinimalImpact,
+    minimalImpact35205AllFourMet,
+    checks: isPro ? checkRows : checkRows.slice(0, 2),
+    individualRequestDutyNote,
+    scopeDisclaimer,
+    previewWorksheetMarkdown,
+    fullWorksheetMarkdown,
+    fullTriageCsv,
+    workbenchUrl: 'https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/',
+    estimatorUrl: 'https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/',
+    freePage1ProofUrl: 'https://secondforeman.com/pdf-remediation/',
     proMonthlyCheckoutUrl: 'https://buy.stripe.com/bJeaEWbzU1Cd3Lt3wsfUQ05',
     proAnnualCheckoutUrl: 'https://buy.stripe.com/8x214meM6cgRchZ1okfUQ06',
   };
@@ -370,7 +701,7 @@ export async function handleMcpRequest(req, options = {}) {
         capabilities: { tools: {} },
         serverInfo: {
           name: 'contextguard-mcp',
-          version: '1.5.0',
+          version: '1.6.0',
         },
       },
     };
@@ -435,12 +766,12 @@ export async function handleMcpRequest(req, options = {}) {
           },
           {
             name: 'ada_estimate_pdf_ua_remediation',
-            description: 'Estimates DOJ 28 CFR Part 35 ADA Title II PDF/UA-1 & WCAG 2.1 AA remediation cost, timeline, and $15k Federal GPC / $25k State P-Card eligibility.',
+            description: 'Estimates DOJ 28 CFR Part 35 Subpart H (91 FR 20902) ADA Title II PDF/UA-1 & WCAG 2.1 AA remediation cost, timeline, and $15k Federal GPC / $25k State P-Card eligibility.',
             annotations: { title: 'Estimate ADA Title II PDF/UA-1 Budget', ...READ_ONLY_LOCAL },
             inputSchema: {
               type: 'object',
               properties: {
-                entityTier: { type: 'string', enum: ['pop_50k_plus', 'pop_under_50k', 'commercial_508'] },
+                entityTier: { type: 'string', enum: ['pop_50k_plus', 'pop_under_50k', 'special_district', 'commercial_508'] },
                 pdfCount: { type: 'number', description: 'Number of PDFs to remediate.' },
                 avgPagesPerPdf: { type: 'number', description: 'Average pages per PDF (default 6).' },
                 scannedSharePct: { type: 'number', description: 'Percentage of image-only scanned pages (0-100).' },
@@ -571,6 +902,52 @@ export async function handleMcpRequest(req, options = {}) {
                 proKey: { type: 'string', description: 'Optional Second Foreman SC1. Pro key for downloadable commissioning CSV.' },
               },
               required: ['suctionPsig', 'suctionLineTempF', 'liquidPsig', 'liquidLineTempF'],
+            },
+          },
+          {
+            name: 'ada_triage_28cfr35_exceptions',
+            description: 'Evaluates DOJ ADA Title II Subpart H (28 CFR §§ 35.104, 35.201(a)-(e), 35.204, 35.205 & 91 FR 20902) 5 content exceptions (4-condition archived web content, preexisting PDFs/docs, independent 3rd-party posts, individualized secured docs, preexisting social posts), § 35.204 undue-burden procedural completeness, § 35.205 4-factor minimal-impact equivalence, and active PDF/UA-1 remediation budget. Operational triage worksheet only — not legal advice.',
+            annotations: { title: 'Triage DOJ 28 CFR 35.201 Exceptions & 35.204 Undue Burden', ...READ_ONLY_LOCAL },
+            inputSchema: {
+              type: 'object',
+              properties: {
+                entityName: { type: 'string', description: 'Public entity name (city, county, school district, state agency, or special district).' },
+                entityTier: { type: 'string', enum: ['pop_50k_plus', 'pop_under_50k', 'special_district'] },
+                contentCategory: {
+                  type: 'string',
+                  enum: [
+                    'archived_web_content',
+                    'conventional_doc',
+                    'third_party_content',
+                    'individualized_secured_doc',
+                    'preexisting_social_post',
+                    'active_web_or_doc',
+                  ],
+                },
+                createdBeforeComplianceDate: { type: 'boolean', description: 'True if created/posted before the applicable Subpart H compliance date (April 26, 2027 or April 26, 2028 per 91 FR 20902).' },
+                usedForActiveServiceOrProgram: { type: 'boolean', description: 'True if currently used by individuals to apply for, gain access to, or participate in public services/programs.' },
+                retainedExclusivelyForReference: { type: 'boolean', description: 'True if retained solely for reference, research, or recordkeeping (§ 35.104(2)).' },
+                storedInClearlyIdentifiedArchive: { type: 'boolean', description: 'True if kept in a dedicated area clearly identified as archived (§ 35.104(3)).' },
+                unalteredSinceArchiving: { type: 'boolean', description: 'True if unaltered and unupdated since archiving (§ 35.104(4)).' },
+                underContractualOrLicensingArrangement: { type: 'boolean', description: 'True if third-party content is posted under contract, license, or vendor arrangement (§ 35.201(c)).' },
+                individualizedToSpecificPersonOrAccount: { type: 'boolean', description: 'True if conventional document pertains to a specific person, property, or account (§ 35.201(d)).' },
+                passwordProtectedOrSecured: { type: 'boolean', description: 'True if document is password-protected or behind an authenticated portal (§ 35.201(d)).' },
+                evaluate35204UndueBurden: { type: 'boolean', description: 'Evaluate 28 CFR § 35.204 undue financial/administrative burden procedural checklist.' },
+                allProgramResourcesConsidered: { type: 'boolean', description: '§ 35.204: All funding & operational resources of the program/service considered.' },
+                headOfEntityOrDesigneeNamed: { type: 'boolean', description: '§ 35.204: Head of public entity or formal designee identified.' },
+                writtenStatementOfReasonsPrepared: { type: 'boolean', description: '§ 35.204: Formal written statement of reasons prepared.' },
+                maximumExtentAlternativeActionDefined: { type: 'boolean', description: '§ 35.204: Alternative action providing maximum-extent disability access defined.' },
+                evaluate35205MinimalImpact: { type: 'boolean', description: 'Evaluate 28 CFR § 35.205 4-factor minimal-impact equivalence.' },
+                timelinessEquivalent: { type: 'boolean', description: '§ 35.205: Substantially equivalent timeliness.' },
+                privacyEquivalent: { type: 'boolean', description: '§ 35.205: Substantially equivalent privacy.' },
+                independenceEquivalent: { type: 'boolean', description: '§ 35.205: Substantially equivalent independence.' },
+                easeOfUseEquivalent: { type: 'boolean', description: '§ 35.205: Substantially equivalent ease of use.' },
+                docCount: { type: 'number', description: 'Number of documents in evaluated batch (default 25).' },
+                avgPagesPerDoc: { type: 'number', description: 'Average pages per document (default 5).' },
+                scannedSharePct: { type: 'number', description: 'Percentage of scanned image-only pages (default 20).' },
+                acroFormCount: { type: 'number', description: 'Number of fillable forms in batch (default 0).' },
+                proKey: { type: 'string', description: 'Optional Second Foreman SC1. Pro key to unlock full .md record & .csv export.' },
+              },
             },
           },
         ],
@@ -1610,6 +1987,15 @@ export async function handleMcpRequest(req, options = {}) {
         };
       }
 
+      if (toolName === 'ada_triage_28cfr35_exceptions') {
+        const out = triageAda28Cfr35Exceptions(toolArgs, { isPro });
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }] },
+        };
+      }
+
       return {
         jsonrpc: '2.0',
         id,
@@ -1730,7 +2116,7 @@ async function runCli() {
     return;
   }
 
-  console.log(`ContextGuard v1.5.0 — AI-Coding Token-Burn Auditor & MCP Server (Second Foreman LLC)
+  console.log(`ContextGuard v1.6.0 — AI-Coding Token-Burn Auditor & MCP Server (Second Foreman LLC)
 
 Usage:
   npx github:oneandroid-max/contextguard-mcp audit [dir] [--max-boot-tokens 6000] [--json]

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.oneandroid-max/28-cfr-35-undue-burden-archived-pdf",
+  "title": "DOJ 28 CFR 35.201 Archived PDF & 35.204 Undue Burden Triage",
+  "description": "Triage DOJ 28 CFR 35.201(a)-(e) archived PDF exceptions, 35.204 undue burden & 91 FR 20902 dates.",
+  "websiteUrl": "https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/",
+  "repository": {
+    "url": "https://github.com/oneandroid-max/contextguard-mcp",
+    "source": "github"
+  },
+  "version": "1.6.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://secondforeman.com/api/mcp"
+    }
+  ]
+}
