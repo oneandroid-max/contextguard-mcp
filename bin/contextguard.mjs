@@ -82,7 +82,223 @@ async function resolveProStatus() {
   return { isPro: Boolean(check.valid), detail: check };
 }
 
-export async function handleMcpRequest(req) {
+function estimateAdaPdfRemediation(args = {}) {
+  const tier = ['pop_50k_plus', 'pop_under_50k', 'commercial_508'].includes(args.entityTier)
+    ? args.entityTier
+    : 'pop_50k_plus';
+  const pdfCount = Math.max(1, Math.min(100000, Math.round(Number(args.pdfCount) || 50)));
+  const avgPages = Math.max(1, Math.min(2000, Math.round(Number(args.avgPagesPerPdf) || 6)));
+  const scannedPct = Math.max(0, Math.min(100, Number(args.scannedSharePct ?? 20)));
+  const acroFormCount = Math.max(0, Math.min(10000, Math.round(Number(args.acroFormCount) || 0)));
+  const webTemplateCount = Math.max(0, Math.min(500, Math.round(Number(args.webTemplateCount) || 0)));
+
+  const totalPages = pdfCount * avgPages;
+  const scannedPages = Math.round(totalPages * (scannedPct / 100));
+  const bornDigitalPages = Math.max(0, totalPages - scannedPages);
+  const automatedHybridUsd = Math.round(
+    bornDigitalPages * 1.5 + scannedPages * 3.0 + acroFormCount * 45 + webTemplateCount * 350
+  );
+  const legacyManualLowUsd = Math.round(
+    bornDigitalPages * 5.0 + scannedPages * 9.0 + acroFormCount * 120 + webTemplateCount * 850
+  );
+  const legacyManualHighUsd = Math.round(
+    bornDigitalPages * 12.0 + scannedPages * 18.0 + acroFormCount * 240 + webTemplateCount * 1500
+  );
+  const deadlineLabel =
+    tier === 'pop_50k_plus'
+      ? 'April 24, 2026 (28 CFR Part 35 — State & Local >= 50,000 pop. — ACTIVE NOW)'
+      : tier === 'pop_under_50k'
+        ? 'April 26, 2027 (28 CFR Part 35 — Under 50,000 pop. & Special Districts)'
+        : 'Immediate (Section 508 / WCAG 2.1 AA Procurement & Vendor Gate)';
+
+  return {
+    entityTier: tier,
+    deadlineLabel,
+    totalPages,
+    bornDigitalPages,
+    scannedPages,
+    acroFormCount,
+    webTemplateCount,
+    automatedHybridUsd,
+    legacyManualLowUsd,
+    legacyManualHighUsd,
+    estimatedSavingsUsd: Math.max(0, legacyManualHighUsd - automatedHybridUsd),
+    fitsFederalGpc15k: automatedHybridUsd <= 15000,
+    fitsOklahomaStatePCard25k: automatedHybridUsd <= 25000,
+    freePage1ProofUrl: 'https://secondforeman.com/pdf-remediation/',
+    calculatorUrl: 'https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/',
+    proMonthlyCheckoutUrl: 'https://buy.stripe.com/bJeaEWbzU1Cd3Lt3wsfUQ05',
+    proAnnualCheckoutUrl: 'https://buy.stripe.com/8x214meM6cgRchZ1okfUQ06',
+  };
+}
+
+function calculateEpa608LeakRate(args = {}) {
+  const REFRIGERANT_GWP = {
+    'R-410A': 2088, 'R-454B': 466, 'R-32': 675, 'R-404A': 3922,
+    'R-407C': 1774, 'R-134a': 1430, 'R-448A': 1387, 'R-22': 1810,
+    'R-1234yf': 4, 'R-744': 1,
+  };
+  const cat = ['comfort_cooling', 'commercial_refrig', 'industrial_process'].includes(args.category)
+    ? args.category
+    : 'comfort_cooling';
+  const ref = Object.hasOwn(REFRIGERANT_GWP, args.refrigerant) ? args.refrigerant : 'R-454B';
+  const gwp = REFRIGERANT_GWP[ref];
+  const chargeLbs = Math.max(0.1, Number(args.chargeLbs) || 20);
+  const addedNowLbs = Math.max(0, Number(args.addedNowLbs) || 0);
+  const daysSinceLastAdd = Math.max(1, Math.min(365, Number(args.daysSinceLastAdd) || 365));
+  const addedRolling365Lbs = Math.max(addedNowLbs, Number(args.addedRolling365Lbs ?? addedNowLbs));
+  const shutdownRequired = Boolean(args.shutdownRequired);
+
+  const triggerPct = cat === 'comfort_cooling' ? 10 : cat === 'commercial_refrig' ? 20 : 30;
+  const minRegulatedLbs = ref === 'R-22' ? 50 : gwp > 53 ? 15 : Infinity;
+  const isRegulatedCharge = chargeLbs >= minRegulatedLbs;
+  const annualizingPct = Number(((addedNowLbs / chargeLbs) * (365 / daysSinceLastAdd) * 100).toFixed(2));
+  const rollingPct = Number(((addedRolling365Lbs / chargeLbs) * 100).toFixed(2));
+  const exceedsAnnualizing = isRegulatedCharge && annualizingPct > triggerPct;
+  const exceedsRolling = isRegulatedCharge && rollingPct > triggerPct;
+  const repairWindowDays = shutdownRequired ? 120 : 30;
+
+  return {
+    category: cat,
+    refrigerant: ref,
+    gwp,
+    chargeLbs,
+    isRegulatedCharge,
+    triggerPct,
+    annualizingPct,
+    rollingPct,
+    exceedsAnnualizing,
+    exceedsRolling,
+    repairRequired: exceedsAnnualizing || exceedsRolling,
+    repairWindowDays: isRegulatedCharge ? repairWindowDays : null,
+    aldRequired: (cat === 'commercial_refrig' || cat === 'industrial_process') && gwp > 53 && chargeLbs >= 1500,
+    chronicLeakReportRequired: isRegulatedCharge && rollingPct >= 125,
+    calculatorUrl: 'https://secondforeman.com/epa-608-practice-test/leak-rate-calculator/',
+    simulatorUrl: 'https://secondforeman.com/epa-608-practice-test/',
+  };
+}
+
+function validateSafePublicHttpsUrl(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(String(rawUrl || '').trim());
+  } catch {
+    throw new Error('Provide a valid https:// URL.');
+  }
+  if (parsed.protocol !== 'https:') throw new Error('Only public https:// URLs are permitted.');
+  if (parsed.username || parsed.password) throw new Error('URLs with embedded credentials are not permitted.');
+  if (parsed.port && parsed.port !== '443') throw new Error('Only standard port 443 https:// URLs are permitted.');
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (
+    !host || !host.includes('.') || host.includes(':') ||
+    host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') ||
+    host.endsWith('.internal') || host.endsWith('.arpa') || host.endsWith('.nip.io') ||
+    host.endsWith('.sslip.io') || host.endsWith('.xip.io') || host.endsWith('.lvh.me') ||
+    host.endsWith('.localtest.me') || host.endsWith('.traefik.me') ||
+    /^(?:\d{1,3}\.){3}\d{1,3}$/.test(host) || /^0x[0-9a-f]+$/i.test(host) || /^\d+$/.test(host)
+  ) {
+    throw new Error('Private, loopback, IP-literal, and internal hostnames are blocked.');
+  }
+  return parsed;
+}
+
+async function readStreamCappedUtf8(resp, maxBytes = 524288) {
+  if (!resp.body || typeof resp.body.getReader !== 'function') {
+    const buf = await resp.arrayBuffer();
+    return new TextDecoder('utf-8', { fatal: false }).decode(buf.byteLength > maxBytes ? buf.slice(0, maxBytes) : buf);
+  }
+  const reader = resp.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (total < maxBytes) {
+      const { done, value } = await reader.read();
+      if (done || !value) break;
+      const take = value.byteLength > maxBytes - total ? value.subarray(0, maxBytes - total) : value;
+      chunks.push(take);
+      total += take.byteLength;
+      if (total >= maxBytes) {
+        await reader.cancel().catch(() => {});
+        break;
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    merged.set(c, offset);
+    offset += c.byteLength;
+  }
+  return new TextDecoder('utf-8', { fatal: false }).decode(merged);
+}
+
+async function auditPublicWebpageWcagPdf(rawUrl, fetchImpl = globalThis.fetch) {
+  let currentUrl = validateSafePublicHttpsUrl(rawUrl);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+  let resp;
+  try {
+    for (let hop = 0; hop <= 3; hop++) {
+      resp = await fetchImpl(currentUrl.toString(), {
+        method: 'GET',
+        redirect: 'manual',
+        headers: {
+          accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5',
+          'user-agent': 'SecondForeman-ADA-QuickAudit/1.1 (+https://secondforeman.com/pdf-remediation/)',
+        },
+        signal: controller.signal,
+      });
+      if (resp.status >= 300 && resp.status < 400) {
+        const loc = resp.headers.get('location');
+        if (!loc || hop === 3) throw new Error('Too many or invalid redirects.');
+        currentUrl = validateSafePublicHttpsUrl(new URL(loc, currentUrl).toString());
+        continue;
+      }
+      break;
+    }
+    const html = await readStreamCappedUtf8(resp, 524288);
+    const hasHtmlLang = /<html\b[^>]*\blang\s*=\s*["']?[a-zA-Z-]{2,}/i.test(html);
+    const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const hasTitle = Boolean(titleMatch && titleMatch[1].trim());
+    const h1Count = (html.match(/<h1[\s>]/gi) || []).length;
+    const imgTags = html.match(/<img\b[^>]*>/gi) || [];
+    let imagesMissingAlt = 0;
+    for (const tag of imgTags) if (!/\balt\s*=/i.test(tag)) imagesMissingAlt++;
+    const iframeTags = html.match(/<iframe\b[^>]*>/gi) || [];
+    let untitledIframes = 0;
+    for (const tag of iframeTags) if (!/\b(?:title|aria-label)\s*=\s*["'][^"']+["']/i.test(tag)) untitledIframes++;
+    const pdfSet = new Set();
+    for (const m of html.matchAll(/\bhref\s*=\s*["']([^"'#?]+\.pdf(?:\?[^"'#]*)?)["']/gi)) {
+      try { pdfSet.add(new URL(m[1], currentUrl).toString()); } catch {}
+    }
+    const linkedPdfs = [...pdfSet];
+    return {
+      auditedUrl: currentUrl.toString(),
+      httpStatus: resp.status,
+      hasHtmlLang,
+      hasTitle,
+      h1Count,
+      totalImages: imgTags.length,
+      imagesMissingAlt,
+      totalIframes: iframeTags.length,
+      untitledIframes,
+      linkedPdfCount: linkedPdfs.length,
+      linkedPdfSamples: linkedPdfs.slice(0, 10),
+      estimatedPdfRemediationUsd: Math.round(linkedPdfs.length * 6 * 1.5),
+      freePage1ProofUrl: 'https://secondforeman.com/pdf-remediation/',
+      costEstimatorUrl: 'https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const READ_ONLY_LOCAL = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+const READ_ONLY_WEB = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
+
+export async function handleMcpRequest(req, options = {}) {
   if (!req || typeof req !== 'object') return null;
   const { id, method, params } = req;
 
@@ -98,7 +314,7 @@ export async function handleMcpRequest(req) {
         capabilities: { tools: {} },
         serverInfo: {
           name: 'contextguard-mcp',
-          version: '1.0.0',
+          version: '1.1.0',
         },
       },
     };
@@ -117,6 +333,7 @@ export async function handleMcpRequest(req) {
           {
             name: 'contextguard_audit_workspace',
             description: 'Audits CLAUDE.md, AGENTS.md, .cursorrules, plans, and lockfiles in a directory for AI-coding token burn and context-compaction loop traps.',
+            annotations: { title: 'Audit Workspace Token Burn', ...READ_ONLY_LOCAL },
             inputSchema: {
               type: 'object',
               properties: {
@@ -127,6 +344,7 @@ export async function handleMcpRequest(req) {
           {
             name: 'contextguard_slim_boot_card',
             description: 'Compiles oversized workspace instruction files into a deterministic <5 KB START.md boot card and .claudeignore.',
+            annotations: { title: 'Compile <5 KB START.md Boot Card', ...READ_ONLY_LOCAL },
             inputSchema: {
               type: 'object',
               properties: {
@@ -137,6 +355,7 @@ export async function handleMcpRequest(req) {
           {
             name: 'contextguard_compress_web_doc',
             description: 'Strips HTML/DOM boilerplate and compresses PR diffs, docs, or logs into a strict token budget.',
+            annotations: { title: 'Compress HTML/DOM to Token Budget', ...READ_ONLY_LOCAL },
             inputSchema: {
               type: 'object',
               properties: {
@@ -149,12 +368,60 @@ export async function handleMcpRequest(req) {
           {
             name: 'bidradar_search_public_bids',
             description: 'Queries Second Foreman BidRadar (https://secondforeman.com/bidradar/) for open written/async government & institutional RFPs, sub-threshold P-Card quotes, and ADA Title II remediation opportunities.',
+            annotations: { title: 'Search Async Public RFPs & Micro-Purchases', ...READ_ONLY_WEB },
             inputSchema: {
               type: 'object',
               properties: {
                 category: { type: 'string', description: 'Optional category: web_redesign, ada_pdf, it_software, or data_editorial.' },
                 query: { type: 'string', description: 'Optional keyword or state filter.' },
               },
+            },
+          },
+          {
+            name: 'ada_estimate_pdf_ua_remediation',
+            description: 'Estimates DOJ 28 CFR Part 35 ADA Title II PDF/UA-1 & WCAG 2.1 AA remediation cost, timeline, and $15k Federal GPC / $25k State P-Card eligibility.',
+            annotations: { title: 'Estimate ADA Title II PDF/UA-1 Budget', ...READ_ONLY_LOCAL },
+            inputSchema: {
+              type: 'object',
+              properties: {
+                entityTier: { type: 'string', enum: ['pop_50k_plus', 'pop_under_50k', 'commercial_508'] },
+                pdfCount: { type: 'number', description: 'Number of PDFs to remediate.' },
+                avgPagesPerPdf: { type: 'number', description: 'Average pages per PDF (default 6).' },
+                scannedSharePct: { type: 'number', description: 'Percentage of image-only scanned pages (0-100).' },
+                acroFormCount: { type: 'number', description: 'Interactive fillable PDF forms count.' },
+                webTemplateCount: { type: 'number', description: 'HTML web templates count.' },
+              },
+              required: ['pdfCount'],
+            },
+          },
+          {
+            name: 'ada_audit_public_webpage',
+            description: 'Performs a read-only WCAG 2.2 AA & linked-PDF quick audit on a public https:// webpage (<html lang>, <title>, <h1>, missing alt, untitled iframes, and linked PDFs).',
+            annotations: { title: 'Audit Public Webpage WCAG 2.2 & PDFs', ...READ_ONLY_WEB },
+            inputSchema: {
+              type: 'object',
+              properties: {
+                url: { type: 'string', description: 'Public https:// URL to audit.' },
+              },
+              required: ['url'],
+            },
+          },
+          {
+            name: 'epa608_calculate_leak_rate',
+            description: 'Calculates 2026 EPA Section 608 & AIM Act 40 CFR 84.106 (>= 15 lb HFC/A2L GWP > 53) annualizing and rolling 12-month refrigerant leak rates and repair deadlines.',
+            annotations: { title: 'Calculate 2026 EPA 608 / AIM Act Leak Rate', ...READ_ONLY_LOCAL },
+            inputSchema: {
+              type: 'object',
+              properties: {
+                category: { type: 'string', enum: ['comfort_cooling', 'commercial_refrig', 'industrial_process'] },
+                refrigerant: { type: 'string', description: 'Refrigerant (e.g. R-454B, R-32, R-410A, R-404A, R-22).' },
+                chargeLbs: { type: 'number', description: 'Full system charge in lbs.' },
+                addedNowLbs: { type: 'number', description: 'Refrigerant added today in lbs.' },
+                daysSinceLastAdd: { type: 'number', description: 'Days since previous refrigerant addition (default 365).' },
+                addedRolling365Lbs: { type: 'number', description: 'Total lbs added over rolling 365 days.' },
+                shutdownRequired: { type: 'boolean', description: 'Whether industrial process shutdown is required.' },
+              },
+              required: ['chargeLbs', 'addedNowLbs'],
             },
           },
         ],
@@ -219,7 +486,8 @@ export async function handleMcpRequest(req) {
         const proKey = process.env.SECOND_FOREMAN_PRO_KEY || '';
         if (proKey) headers.authorization = `Bearer ${proKey}`;
         const url = `https://secondforeman.com/api/bidradar${qs.toString() ? `?${qs.toString()}` : ''}`;
-        const resp = await fetch(url, { headers });
+        const fetchFn = options.fetchImpl || globalThis.fetch;
+        const resp = await fetchFn(url, { headers });
         const data = await resp.json();
         return {
           jsonrpc: '2.0',
@@ -227,6 +495,33 @@ export async function handleMcpRequest(req) {
           result: {
             content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
           },
+        };
+      }
+
+      if (toolName === 'ada_estimate_pdf_ua_remediation') {
+        const out = estimateAdaPdfRemediation(toolArgs);
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }] },
+        };
+      }
+
+      if (toolName === 'ada_audit_public_webpage') {
+        const out = await auditPublicWebpageWcagPdf(toolArgs.url, options.fetchImpl || globalThis.fetch);
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }] },
+        };
+      }
+
+      if (toolName === 'epa608_calculate_leak_rate') {
+        const out = calculateEpa608LeakRate(toolArgs);
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }] },
         };
       }
 
@@ -239,7 +534,7 @@ export async function handleMcpRequest(req) {
       return {
         jsonrpc: '2.0',
         id,
-        error: { code: -32000, message: err?.message || 'Tool execution error' },
+        error: { code: -32602, message: err?.message || 'Tool execution error' },
       };
     }
   }
