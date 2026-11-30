@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.oneandroid-max/apex-accelerator-ptac-govcon",
+  "title": "APEX Accelerator, PTAC & Sub-$15k GPC GovCon Bid Radar",
+  "description": "Search async government RFPs, sub-$15k GPC micro-purchases, and Unison margins for PTAC.",
+  "websiteUrl": "https://secondforeman.com/bidradar/",
+  "repository": {
+    "url": "https://github.com/oneandroid-max/contextguard-mcp",
+    "source": "github"
+  },
+  "version": "1.4.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://secondforeman.com/api/mcp"
+    }
+  ]
+}

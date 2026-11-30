@@ -1,14 +1,14 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.oneandroid-max/rfp-govcon-bidradar",
-  "title": "BidRadar — Public RFP, GovCon Micro-Purchase & ADA Search",
+  "title": "BidRadar \u2014 Public RFP, GovCon Micro-Purchase & ADA Search",
   "description": "Search written/async government RFPs, sub-$15k GPC micro-purchases, and ADA Title II PDF leads.",
   "websiteUrl": "https://secondforeman.com/bidradar/",
   "repository": {
     "url": "https://github.com/oneandroid-max/contextguard-mcp",
     "source": "github"
   },
-  "version": "1.3.0",
+  "version": "1.4.0",
   "remotes": [
     {
       "type": "streamable-http",

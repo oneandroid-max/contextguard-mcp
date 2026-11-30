@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.oneandroid-max/clinerules-agents-md-guard",
+  "title": "Clinerules, AGENTS.md & Unicode Prompt-Injection Guard",
+  "description": "Scan .clinerules, AGENTS.md & CLAUDE.md for startup token burn and bidi Unicode risks.",
+  "websiteUrl": "https://secondforeman.com/contextguard/repo-scanner/",
+  "repository": {
+    "url": "https://github.com/oneandroid-max/contextguard-mcp",
+    "source": "github"
+  },
+  "version": "1.4.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://secondforeman.com/api/mcp"
+    }
+  ]
+}
