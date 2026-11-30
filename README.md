@@ -86,6 +86,7 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 ## Browser Workbench, Chrome MV3 Side Panel & Pro Suite
 
 - **Interactive Browser Workbench & Chrome Extension Download (`ID: chdlakehgngdamohjclpefafedagegom`):** [https://secondforeman.com/contextguard/](https://secondforeman.com/contextguard/)
+- **Free AI-Coding Compaction & Prompt-Cache Cost Calculator:** [https://secondforeman.com/contextguard/token-burn-calculator/](https://secondforeman.com/contextguard/token-burn-calculator/)
 - **15-Second Faceless Walkthrough (YouTube Short):** [https://www.youtube.com/shorts/GBZdfj1uS-U](https://www.youtube.com/shorts/GBZdfj1uS-U)
 - **Stripe-Verified Publisher Profile (`TrustMRR`):** [https://trustmrr.com/startup/second-foreman-llc](https://trustmrr.com/startup/second-foreman-llc)
 - **BidRadar — Self-Serve B2B Public-Bid, RFQ & ADA Compliance Lead Alerts:** [https://secondforeman.com/bidradar/](https://secondforeman.com/bidradar/)
