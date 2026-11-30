@@ -40,13 +40,13 @@ test('compileSlimArtifacts builds <5 KB START.md and compressWebDocument strips 
   assert.ok(!clip.markdown.includes('const x ='));
 });
 
-test('MCP JSON-RPC handler v1.6.1 answers initialize, tools/list (14 annotated tools), ADA/28-CFR-35/EAA/EPA/HVAC/GovCon/PDF-UA/AcroForm-VPAT/Repo tools, and SSRF guards', async () => {
+test('MCP JSON-RPC handler v1.7.0 answers initialize, tools/list (15 annotated tools), ADA/PDAA-VADSIR/28-CFR-35/EAA/EPA/HVAC/GovCon/PDF-UA/AcroForm-VPAT/Repo tools, and SSRF guards', async () => {
   const initRes = await handleMcpRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
   assert.equal(initRes.result.serverInfo.name, 'contextguard-mcp');
-  assert.equal(initRes.result.serverInfo.version, '1.6.1');
+  assert.equal(initRes.result.serverInfo.version, '1.7.0');
 
   const listRes = await handleMcpRequest({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
-  assert.equal(listRes.result.tools.length, 14);
+  assert.equal(listRes.result.tools.length, 15);
   for (const t of listRes.result.tools) {
     assert.equal(t.annotations?.readOnlyHint, true);
     assert.equal(t.annotations?.destructiveHint, false);
@@ -71,6 +71,7 @@ test('MCP JSON-RPC handler v1.6.1 answers initialize, tools/list (14 annotated t
   assert.equal(adaJson.totalPages, 200);
   assert.equal(adaJson.fitsFederalGpc15k, true);
   assert.equal(adaJson.exceptionsWorkbenchUrl, 'https://secondforeman.com/bidradar/ada-title-ii-exceptions-undue-burden-worksheet/');
+  assert.equal(adaJson.stateProcurementWorkbenchUrl, 'https://secondforeman.com/bidradar/state-procurement-pdaa-vadsir-scorer/');
   assert.ok(adaJson.deadlineLabel.includes('April 26, 2027') && adaJson.deadlineLabel.includes('91 FR 20902'));
 
   const epaRes = await handleMcpRequest({
@@ -448,6 +449,111 @@ test('MCP JSON-RPC handler v1.6.1 answers initialize, tools/list (14 annotated t
     params: { name: 'ada_triage_28cfr35_exceptions', arguments: { scannedSharePct: 105 } },
   });
   assert.equal(overPctErr.error.code, -32602);
+
+  // Tool #15: ada_score_state_procurement_pdaa (TX DIR 1 TAC 206/213 PDAA/VADSIR/>$500k gate, WA USER-01 WCAG 2.2 AA, VA HB2541, Pro .md/.csv formula neutralization, -32602 validation)
+  const pdaaTxRes = await handleMcpRequest({
+    jsonrpc: '2.0',
+    id: 150,
+    method: 'tools/call',
+    params: {
+      name: 'ada_score_state_procurement_pdaa',
+      arguments: {
+        vendorName: 'Lone Star Cloud Systems',
+        targetState: 'TX_DIR',
+        contractValueUsd: 650000,
+        includesDevServices: true,
+        includesCotsOrSaas: true,
+        hasVpat25: false,
+        vadsirPrepared: false,
+        thirdPartyTestingPlanned: false,
+        untaggedPdfCount: 20,
+        avgPagesPerPdf: 5,
+      },
+    },
+  });
+  const pdaaTxJson = JSON.parse(pdaaTxRes.result.content[0].text);
+  assert.equal(pdaaTxJson.targetState, 'TX_DIR');
+  assert.equal(pdaaTxJson.thirdPartyTestingRequiredTx500k, true);
+  assert.equal(pdaaTxJson.vadsirRequired, true);
+  assert.equal(pdaaTxJson.bidResponsiveReady, false);
+  assert.equal(pdaaTxJson.estimatedPdfRemediationUsd, 150);
+  assert.equal(pdaaTxJson.checks.length, 3);
+  assert.equal(pdaaTxJson.fullPacketMarkdown, null);
+  assert.equal(pdaaTxJson.fullMatrixCsv, null);
+  assert.equal(pdaaTxJson.workbenchUrl, 'https://secondforeman.com/bidradar/state-procurement-pdaa-vadsir-scorer/');
+  assert.ok(pdaaTxJson.scopeDisclaimer.includes('Not legal advice'));
+
+  const pdaaWaRes = await handleMcpRequest({
+    jsonrpc: '2.0',
+    id: 151,
+    method: 'tools/call',
+    params: {
+      name: 'ada_score_state_procurement_pdaa',
+      arguments: {
+        targetState: 'WA_USER_01',
+        wcagTargetTested: 'wcag21_aa',
+        includesDevServices: false,
+        includesCotsOrSaas: true,
+        hasVpat25: true,
+      },
+    },
+  });
+  const pdaaWaJson = JSON.parse(pdaaWaRes.result.content[0].text);
+  assert.equal(pdaaWaJson.wcag22RequiredByState, true);
+  assert.equal(pdaaWaJson.wcag22GapWarning, true);
+
+  const pdaaProRes = await handleMcpRequest(
+    {
+      jsonrpc: '2.0',
+      id: 152,
+      method: 'tools/call',
+      params: {
+        name: 'ada_score_state_procurement_pdaa',
+        arguments: {
+          vendorName: '=State Vendor | LLC',
+          targetState: 'MULTI_STATE',
+          contractValueUsd: 750000,
+          includesDevServices: true,
+          includesCotsOrSaas: true,
+          hasVpat25: true,
+          vadsirPrepared: true,
+          thirdPartyTestingPlanned: true,
+          wcagTargetTested: 'wcag22_aa',
+          pdaaPolicy: 3,
+          pdaaOrgStructure: 3,
+          pdaaSdlcIntegration: 3,
+          pdaaCorrectiveProcess: 2,
+          pdaaStaffSkills: 2,
+          pdaaPublicInfo: 2,
+        },
+      },
+    },
+    { isProOverride: true }
+  );
+  const pdaaProJson = JSON.parse(pdaaProRes.result.content[0].text);
+  assert.equal(pdaaProJson.pdaaRawPoints, 15);
+  assert.equal(pdaaProJson.pdaaScore100, 83);
+  assert.equal(pdaaProJson.maturityStage, 'STAGE_3_OPTIMIZE');
+  assert.equal(pdaaProJson.bidResponsiveReady, true);
+  assert.equal(pdaaProJson.checks.length, 10);
+  assert.ok(pdaaProJson.fullPacketMarkdown.includes('VADSIR'));
+  assert.ok(pdaaProJson.fullPacketMarkdown.includes('\\| LLC'));
+  assert.ok(pdaaProJson.fullMatrixCsv.includes('"\'=State Vendor | LLC"'));
+
+  for (const [badId, badArgs] of [
+    [153, { targetState: 'INVALID_STATE' }],
+    [154, { targetState: 'TX_DIR', pdaaPolicy: 5 }],
+    [155, { targetState: 'TX_DIR', contractValueUsd: -10 }],
+    [156, { targetState: 'TX_DIR', includesDevServices: 'yes' }],
+  ]) {
+    const errRes = await handleMcpRequest({
+      jsonrpc: '2.0',
+      id: badId,
+      method: 'tools/call',
+      params: { name: 'ada_score_state_procurement_pdaa', arguments: badArgs },
+    });
+    assert.equal(errRes.error.code, -32602);
+  }
 });
 
 test('Ed25519 license verifier rejects malformed tokens cleanly', async () => {
@@ -456,19 +562,20 @@ test('Ed25519 license verifier rejects malformed tokens cleanly', async () => {
   assert.ok(estimateTokens('hello world') >= 2);
 });
 
-test('All 26 OIDC MCP Registry descriptors meet Official MCP Registry schema bounds and README links live Chrome Web Store items', async () => {
+test('All 27 OIDC MCP Registry descriptors meet Official MCP Registry schema bounds and README links live Chrome Web Store items', async () => {
   const fs = await import('node:fs');
   const path = await import('node:path');
   const repoRoot = path.resolve(import.meta.dirname, '..');
   const regDir = path.join(repoRoot, 'registry');
   const dirs = fs.readdirSync(regDir).filter((d) => fs.statSync(path.join(regDir, d)).isDirectory()).sort();
-  assert.equal(dirs.length, 26);
+  assert.equal(dirs.length, 27);
   for (const must of [
     'bfsg-barrierefreiheit-annex-v',
     'r-454b-r-32-aim-act-pt-chart',
     'signalclip-b2b-pdf-extractor',
     'vpat-2-5-acr-wcag-2-1-auditor',
     '28-cfr-35-undue-burden-archived-pdf',
+    'texas-dir-pdaa-state-vpat',
     'european-accessibility-act-eu',
     'bidclip-608pass-pro-suite',
   ]) {
@@ -479,19 +586,23 @@ test('All 26 OIDC MCP Registry descriptors meet Official MCP Registry schema bou
     assert.equal(spec.name, `io.github.oneandroid-max/${dir}`);
     assert.ok(spec.name.length <= 64, `${spec.name} exceeds 64 chars`);
     assert.ok(spec.description.length <= 100, `${spec.name} description exceeds 100 chars`);
-    assert.equal(spec.version, '1.6.1', `${spec.name} version must be 1.6.1`);
+    assert.equal(spec.version, '1.7.0', `${spec.name} version must be 1.7.0`);
     assert.ok(spec.websiteUrl.startsWith('https://secondforeman.com/'));
     assert.equal(spec.remotes[0].url, 'https://secondforeman.com/api/mcp');
   }
   const spec28 = JSON.parse(fs.readFileSync(path.join(regDir, '28-cfr-35-undue-burden-archived-pdf', 'server.json'), 'utf8'));
   assert.equal(spec28.websiteUrl, 'https://secondforeman.com/bidradar/ada-title-ii-exceptions-undue-burden-worksheet/');
+  const specTx = JSON.parse(fs.readFileSync(path.join(regDir, 'texas-dir-pdaa-state-vpat', 'server.json'), 'utf8'));
+  assert.equal(specTx.websiteUrl, 'https://secondforeman.com/bidradar/state-procurement-pdaa-vadsir-scorer/');
   const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
   const rootSrv = JSON.parse(fs.readFileSync(path.join(repoRoot, 'server.json'), 'utf8'));
-  assert.equal(pkg.version, '1.6.1');
-  assert.equal(rootSrv.version, '1.6.1');
+  assert.equal(pkg.version, '1.7.0');
+  assert.equal(rootSrv.version, '1.7.0');
   const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
   assert.ok(readme.includes('https://chromewebstore.google.com/detail/chdlakehgngdamohjclpefafedagegom'));
   assert.ok(readme.includes('https://chromewebstore.google.com/detail/gmoeoooobgmecpnikopanmilbebjdphf'));
   assert.ok(readme.includes('https://secondforeman.com/bidradar/ada-title-ii-exceptions-undue-burden-worksheet/'));
+  assert.ok(readme.includes('https://secondforeman.com/bidradar/state-procurement-pdaa-vadsir-scorer/'));
   assert.ok(readme.includes('ada_triage_28cfr35_exceptions'));
+  assert.ok(readme.includes('ada_score_state_procurement_pdaa'));
 });

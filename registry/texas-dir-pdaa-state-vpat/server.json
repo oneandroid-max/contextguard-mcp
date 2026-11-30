@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.oneandroid-max/texas-dir-pdaa-state-vpat",
+  "title": "Texas DIR PDAA, VADSIR & Multi-State VPAT Procurement MCP",
+  "description": "Score TX DIR 1 TAC 213 PDAA/VADSIR, WA USER-01 WCAG 2.2 AA & VA HB2541 vendor bids.",
+  "websiteUrl": "https://secondforeman.com/bidradar/state-procurement-pdaa-vadsir-scorer/",
+  "repository": {
+    "url": "https://github.com/oneandroid-max/contextguard-mcp",
+    "source": "github"
+  },
+  "version": "1.7.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://secondforeman.com/api/mcp"
+    }
+  ]
+}
