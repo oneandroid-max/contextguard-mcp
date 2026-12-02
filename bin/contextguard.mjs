@@ -2944,7 +2944,25 @@ Live Web Workbench, Chrome Extension & Pro Suite:
   https://secondforeman.com/signalclip/`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('contextguard') || process.argv[1]?.endsWith('contextguard-mcp') || process.argv[1]?.endsWith('contextguard.mjs')) {
+import { pathToFileURL } from 'node:url';
+
+const isDirectEntrypoint = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    if (pathToFileURL(fs.realpathSync(process.argv[1])).href === import.meta.url) return true;
+  } catch {
+    // fall through to basename checks
+  }
+  return (
+    import.meta.url === `file://${process.argv[1]}` ||
+    process.argv[1].endsWith('secondforeman-mcp') ||
+    process.argv[1].endsWith('contextguard') ||
+    process.argv[1].endsWith('contextguard-mcp') ||
+    process.argv[1].endsWith('contextguard.mjs')
+  );
+})();
+
+if (isDirectEntrypoint) {
   runCli().catch((err) => {
     console.error(err?.message || err);
     process.exit(1);

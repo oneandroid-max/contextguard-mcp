@@ -748,5 +748,17 @@ test('secondforeman-mcp npm publishing manifest and GitHub Actions workflow are 
   assert.ok(wf.includes('id-token: write'));
   assert.ok(wf.includes('pkg.name = "secondforeman-mcp"'));
   assert.ok(wf.includes('npm publish --provenance --access public'));
+
+  const os = await import('node:os');
+  const { execFileSync } = await import('node:child_process');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-mcp-bin-'));
+  try {
+    const symlinkPath = path.join(tmpDir, 'secondforeman-mcp');
+    fs.symlinkSync(path.join(rootDir, 'bin', 'contextguard.mjs'), symlinkPath);
+    const helpOut = execFileSync(process.execPath, [symlinkPath, '--help'], { encoding: 'utf8' });
+    assert.ok(helpOut.includes('ContextGuard'), 'invoking via .bin/secondforeman-mcp symlink must execute CLI');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
 
