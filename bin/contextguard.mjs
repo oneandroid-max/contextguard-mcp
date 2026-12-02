@@ -2845,7 +2845,7 @@ function startMcpStdioServer() {
 
 async function runCli() {
   const args = process.argv.slice(2);
-  if (args.includes('--mcp') || args[0] === 'mcp') {
+  if (args.includes('--mcp') || args[0] === 'mcp' || (args.length === 0 && !process.stdin.isTTY)) {
     startMcpStdioServer();
     return;
   }

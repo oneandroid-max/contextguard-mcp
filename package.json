@@ -11,6 +11,7 @@
     ".": "./src/core.mjs"
   },
   "scripts": {
+    "build": "node --check bin/contextguard.mjs",
     "test": "node --test test/contextguard.test.mjs"
   },
   "engines": {
