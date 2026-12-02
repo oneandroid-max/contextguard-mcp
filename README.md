@@ -1,7 +1,8 @@
-# ContextGuard (`contextguard-mcp`)
+# ContextGuard (`secondforeman-mcp` / `contextguard-mcp`)
 
 **Stop burning $50–$200/month on AI-coding context-compaction loops in Claude Code, Cursor, Codex, and Windsurf.**
 
+[![npm version](https://img.shields.io/npm/v/secondforeman-mcp?color=cb3837&label=npm%20secondforeman-mcp)](https://www.npmjs.com/package/secondforeman-mcp)
 [![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)](./LICENSE)
 [![Node.js >= 20](https://img.shields.io/badge/Node-%3E%3D20.0.0-brightgreen.svg)](https://nodejs.org)
 [![Live Web Workbench](https://img.shields.io/badge/Web_Workbench-secondforeman.com%2Fcontextguard-0b1220)](https://secondforeman.com/contextguard/)
@@ -29,16 +30,16 @@ When an AI coding session loads an oversized `CLAUDE.md`, `AGENTS.md`, `.cursorr
 
 ```bash
 # 1. Audit startup token burn, lockfile leaks & compaction risk in any repo
-npx --allow-git=all --yes github:oneandroid-max/contextguard-mcp audit .
+npx -y secondforeman-mcp audit .
 
 # 2. Enforce a CI pull-request startup token ceiling (e.g. <= 6,000 tokens)
-npx --allow-git=all --yes github:oneandroid-max/contextguard-mcp audit . --max-boot-tokens 6000
+npx -y secondforeman-mcp audit . --max-boot-tokens 6000
 
 # 3. Compile a <5 KB START.md boot card from oversized CLAUDE.md / AGENTS.md files
-npx --allow-git=all --yes github:oneandroid-max/contextguard-mcp slim . --write
+npx -y secondforeman-mcp slim . --write
 
 # 4. Compress an HTML doc, PR diff, or log file to a 3,000-token Markdown budget
-npx --allow-git=all --yes github:oneandroid-max/contextguard-mcp clip ./pr-page.html --budget 3000
+npx -y secondforeman-mcp clip ./pr-page.html --budget 3000
 ```
 
 ---
@@ -48,7 +49,7 @@ npx --allow-git=all --yes github:oneandroid-max/contextguard-mcp clip ./pr-page.
 ### Claude Code CLI (1 command)
 
 ```bash
-claude mcp add contextguard -- npx --allow-git=all -y github:oneandroid-max/contextguard-mcp --mcp
+claude mcp add contextguard -- npx -y secondforeman-mcp --mcp
 ```
 
 ### `.mcp.json` / `.cursor/mcp.json` (Local `stdio`)
@@ -58,7 +59,7 @@ claude mcp add contextguard -- npx --allow-git=all -y github:oneandroid-max/cont
   "mcpServers": {
     "contextguard": {
       "command": "npx",
-      "args": ["--allow-git=all", "-y", "github:oneandroid-max/contextguard-mcp", "--mcp"]
+      "args": ["-y", "secondforeman-mcp", "--mcp"]
     }
   }
 }

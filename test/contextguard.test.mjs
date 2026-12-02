@@ -731,3 +731,22 @@ test('Zero-arg piped stdio invocation (Glama mcp-proxy -- node ./bin/contextguar
   assert.equal(listMsg.result?.tools?.length, 16);
 });
 
+test('secondforeman-mcp npm publishing manifest and GitHub Actions workflow are configured cleanly', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const rootDir = path.resolve(import.meta.dirname, '..');
+  const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+  assert.equal(pkg.bin?.['secondforeman-mcp'], './bin/contextguard.mjs');
+  assert.equal(pkg.bin?.['contextguard-mcp'], './bin/contextguard.mjs');
+  assert.deepEqual(pkg.files, ['bin/', 'src/', 'README.md', 'LICENSE']);
+  assert.equal(pkg.mcpName, 'io.github.oneandroid-max/contextguard-compaction');
+  assert.equal(pkg.repository?.url, 'git+https://github.com/oneandroid-max/contextguard-mcp.git');
+
+  const wfPath = path.join(rootDir, '.github', 'workflows', 'publish-npm.yml');
+  assert.ok(fs.existsSync(wfPath), 'publish-npm.yml workflow must exist');
+  const wf = fs.readFileSync(wfPath, 'utf8');
+  assert.ok(wf.includes('id-token: write'));
+  assert.ok(wf.includes('pkg.name = "secondforeman-mcp"'));
+  assert.ok(wf.includes('npm publish --provenance --access public'));
+});
+
