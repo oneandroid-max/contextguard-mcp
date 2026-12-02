@@ -21,7 +21,7 @@ When an AI coding session loads an oversized `CLAUDE.md`, `AGENTS.md`, `.cursorr
 
 > **Run Instantly in Your Browser or Unlock the Pro Suite (`SC1.` Key):**
 > - **[ContextGuard Web Workbench](https://secondforeman.com/contextguard/)** · **[Public GitHub Repo Scanner](https://secondforeman.com/contextguard/repo-scanner/)** · **[Token-Burn & Compaction Calculator](https://secondforeman.com/contextguard/token-burn-calculator/)** · **[1-Click Chrome Web Store Install](https://chromewebstore.google.com/detail/chdlakehgngdamohjclpefafedagegom)**
-> - **Instant Self-Serve Pro Pass (Stripe):** [**Unlock Monthly Pro ($29/mo, cancel anytime)**](https://secondforeman.com/api/checkout?plan=monthly&from=contextguard) · [**Founding Annual Suite ($149/yr)**](https://secondforeman.com/api/checkout?plan=annual&from=contextguard) — *billed via Second Foreman's unified **SignalClip Pro** pass; one instant `SC1.` key unlocks Pro CLI/MCP CI gates, `<5 KB START.md` downloads, [BidRadar](https://secondforeman.com/bidradar/), [SignalClip](https://secondforeman.com/signalclip/) & [608Pass](https://secondforeman.com/epa-608-practice-test/).*
+> - **Instant Self-Serve Pro Pass (Stripe):** [**Unlock Monthly Pro ($29/mo, cancel anytime)**](https://secondforeman.com/api/checkout?plan=monthly&from=contextguard) · [**Founding Annual Suite ($149/yr)**](https://secondforeman.com/api/checkout?plan=annual&from=contextguard) — *billed via **Second Foreman Pro**; one instant `SC1.` key unlocks Pro CLI/MCP CI gates, `<5 KB START.md` downloads, [BidRadar](https://secondforeman.com/bidradar/), [SignalClip](https://secondforeman.com/signalclip/) & [608Pass](https://secondforeman.com/epa-608-practice-test/).*
 
 ---
 

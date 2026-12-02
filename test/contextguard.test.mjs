@@ -694,4 +694,32 @@ test('All 27 OIDC MCP Registry descriptors meet Official MCP Registry schema bou
   assert.ok(readme.includes('ada_triage_28cfr35_exceptions'));
   assert.ok(readme.includes('ada_score_state_procurement_pdaa'));
   assert.ok(readme.includes('epa608_calculate_a2l_room_charge_limit'));
+  assert.equal(typeof pkg.scripts?.build, 'string', 'package.json must expose scripts.build for Glama pnpm run build');
 });
+
+test('Zero-arg piped stdio invocation (Glama mcp-proxy -- node ./bin/contextguard.mjs) answers MCP initialize & tools/list', async () => {
+  const { spawn } = await import('node:child_process');
+  const path = await import('node:path');
+  const binPath = path.resolve(import.meta.dirname, '..', 'bin', 'contextguard.mjs');
+  const out = await new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [binPath], { stdio: ['pipe', 'pipe', 'pipe'] });
+    let stdout = '';
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk.toString('utf8');
+      const lines = stdout.trim().split('\n').filter(Boolean);
+      if (lines.length >= 2) {
+        child.kill();
+        resolve(lines);
+      }
+    });
+    child.on('error', reject);
+    child.on('close', () => resolve(stdout.trim().split('\n').filter(Boolean)));
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }) + '\n');
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }) + '\n');
+  });
+  const initMsg = JSON.parse(out[0]);
+  const listMsg = JSON.parse(out[1]);
+  assert.equal(initMsg.result?.serverInfo?.name, 'contextguard-mcp');
+  assert.equal(listMsg.result?.tools?.length, 16);
+});
+
