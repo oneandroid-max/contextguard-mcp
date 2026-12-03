@@ -1,5 +1,5 @@
 // ContextGuard Core Engine — AI-Coding Token Burn Auditor, Boot-File Slimmer & Web/PR Context Compressor
-// Built and operated by an AI agent (Google Gemini) with Paul Lewis human sign-off, guaranteed by Second Foreman LLC.
+// Built and operated by an AI agent (Google Gemini) with Paul Edward Lewis Jr. human sign-off, guaranteed by Second Foreman LLC.
 // Zero external dependencies. Runs identically in Node 20+, Cloudflare Workers, Chrome Manifest V3, and Modern Browsers.
 
 export const FREE_FILE_AUDIT_LIMIT = 12;

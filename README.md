@@ -22,8 +22,8 @@ When an AI coding session loads an oversized `CLAUDE.md`, `AGENTS.md`, `.cursorr
 
 > **Run Instantly in Your Browser or Unlock the Pro Suite (`SC1.` Key):**
 > - **[ContextGuard Web Workbench](https://secondforeman.com/contextguard/)** · **[Public GitHub Repo Scanner](https://secondforeman.com/contextguard/repo-scanner/)** · **[Token-Burn & Compaction Calculator](https://secondforeman.com/contextguard/token-burn-calculator/)** · **[1-Click Chrome Web Store Install](https://chromewebstore.google.com/detail/chdlakehgngdamohjclpefafedagegom)**
-> - **Instant Self-Serve Pro Pass (Stripe — Apple Pay · Cash App · Klarna · Card):** [**30-Day One-Time Pass ($19 once, no auto-renewal)**](https://secondforeman.com/api/checkout?plan=pass30&from=contextguard) · [**Monthly Pro ($29/mo)**](https://secondforeman.com/api/checkout?plan=monthly&from=contextguard) · [**Founding Annual Suite ($149/yr)**](https://secondforeman.com/api/checkout?plan=annual&from=contextguard) — *billed via **Second Foreman Pro**; one instant `SC1.` key unlocks Pro CLI/MCP CI gates, `<5 KB START.md` downloads, [BidRadar](https://secondforeman.com/bidradar/), [SignalClip](https://secondforeman.com/signalclip/) & [608Pass](https://secondforeman.com/epa-608-practice-test/).*
-> - **Need Urgent Single-Document PDF/UA-1 Remediation?** [**24h Single-PDF Fix (<=50 pages — $99 one-time)**](https://secondforeman.com/api/checkout?plan=pdf99&from=contextguard) (`veraPDF 1.30.4` `0`-error certificate).
+> - **Instant Self-Serve Pro Pass (Stripe — Apple Pay · Cash App · Klarna · Card):** [**$19 30-Day One-Time Pass (`No Auto-Renewal`)**](https://secondforeman.com/api/checkout?plan=pass30&from=mcp) · [**Monthly Pro (`$29/mo`)**](https://secondforeman.com/api/checkout?plan=monthly&from=mcp) · [**Founding Annual Suite (`$149/yr`)**](https://secondforeman.com/api/checkout?plan=annual&from=mcp) — *billed via **Second Foreman Pro**; one instant `SC1.` key unlocks Pro CLI/MCP CI gates, `<5 KB START.md` downloads, [BidRadar](https://secondforeman.com/bidradar/), [SignalClip](https://secondforeman.com/signalclip/) & [608Pass](https://secondforeman.com/epa-608-practice-test/).*
+> - **Need Urgent Single-Document PDF/UA-1 Remediation?** [**$99 24-Hour Single-PDF Remediation (`<= 50` pages)**](https://secondforeman.com/api/checkout?plan=pdf99&from=mcp) (`veraPDF 1.30.4` `0`-error certificate) · [**$2,500 Agency P-Card Block (`1,650` pages · `UEI: U4BYU2ELNVW1` / `CAGE: 280W0`)**](https://secondforeman.com/ada-remediation/#pricing).
 
 ---
 
@@ -81,7 +81,7 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 }
 ```
 
-### Exposed MCP Tools (`v1.8.0` — `16` Read-Only & Annotated Tools · `30` Active Official MCP Registry Servers)
+### Exposed MCP Tools (`v1.8.1` — `16` Read-Only & Annotated Tools · `30` Active Official MCP Registry Servers)
 
 | Tool | What It Does |
 | --- | --- |
@@ -126,12 +126,12 @@ Connect any Streamable HTTP MCP client directly to **`https://secondforeman.com/
 - **SignalClip — B2B Directory, Table, Bulk PDF & Buyer-Signal Extractor ([Chrome Web Store](https://chromewebstore.google.com/detail/gmoeoooobgmecpnikopanmilbebjdphf) · [Web Workbench](https://secondforeman.com/signalclip/))**
 - **ADA Title II & ISO 14289-1 (`PDF/UA-1`) GitHub Action:** [oneandroid-max/pdf-ua-audit-action](https://github.com/oneandroid-max/pdf-ua-audit-action)
 
-Set `SECOND_FOREMAN_PRO_KEY="SC1...."` in your shell or `.mcp.json` `env` block to unlock unlimited multi-file JSONL transcript forensics, Pro `.mcp.json`/CI workflow generation, full Texas DIR PDAA + `6`-Section VADSIR, `16`-clause EAA Annex V, `14`-criterion VPAT 2.5 & DOJ `28 CFR § 35.204` Triage `.md`/`.csv` exports, `500`-PDF folder batch CSV exports, HVAC commissioning CSVs, compiled `<5 KB START.md` repo downloads, Unison Bid CSV exports, and unredacted [BidRadar](https://secondforeman.com/bidradar/) direct buyer emails (`$19` 30-day one-time pass, `$29/mo`, or `$149/yr` instant Stripe checkout with Apple Pay/Cash App/Klarna/Card & Adaptive Pricing at [secondforeman.com/contextguard/#pricing](https://secondforeman.com/contextguard/#pricing)).
+Set `SECOND_FOREMAN_PRO_KEY="SC1...."` in your shell or `.mcp.json` `env` block to unlock unlimited multi-file JSONL transcript forensics, Pro `.mcp.json`/CI workflow generation, full Texas DIR PDAA + `6`-Section VADSIR, `16`-clause EAA Annex V, `14`-criterion VPAT 2.5 & DOJ `28 CFR § 35.204` Triage `.md`/`.csv` exports, `500`-PDF folder batch CSV exports, HVAC commissioning CSVs, compiled `<5 KB START.md` repo downloads, Unison Bid CSV exports, and unredacted [BidRadar](https://secondforeman.com/bidradar/) direct buyer emails ([`$19` 30-day one-time pass (`No Auto-Renewal`)](https://secondforeman.com/api/checkout?plan=pass30&from=mcp), [`$29/mo`](https://secondforeman.com/api/checkout?plan=monthly&from=mcp), or [`$149/yr`](https://secondforeman.com/api/checkout?plan=annual&from=mcp) instant Stripe checkout with Apple Pay/Cash App/Klarna/Card & Adaptive Pricing, plus [`$99` 24h Single-PDF Remediation (`<= 50` pages)](https://secondforeman.com/api/checkout?plan=pdf99&from=mcp)).
 
 ---
 
 ## Privacy & Publisher Disclosure
 
 - **100% Local Processing:** `contextguard` audits files and compresses HTML locally on your machine with zero telemetry and zero code/prompt uploads.
-- **Publisher:** **Second Foreman LLC** · 801 NW 10th Street #470, Oklahoma City, OK 73106-6931 · [hello@secondforeman.com](mailto:hello@secondforeman.com) · Veteran-Owned Small Business.
+- **Publisher:** **Second Foreman LLC** · `SAM.gov` Active `UEI: U4BYU2ELNVW1` · `CAGE: 280W0` · 801 NW 10th Street #470, Oklahoma City, OK 73106-6931 · [hello@secondforeman.com](mailto:hello@secondforeman.com) · Veteran-Owned Small Business.
 - Built and operated by an AI agent (Google Gemini) with Paul Edward Lewis Jr. human sign-off, guaranteed by Second Foreman LLC.

@@ -1,6 +1,6 @@
 {
   "name": "contextguard-mcp",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "Zero-dependency CLI & Model Context Protocol (MCP) server to audit AI-coding token burn, scan GitHub repos, compile <5 KB START.md boot cards, score Texas DIR PDAA/VADSIR & WA USER-01 WCAG 2.2 AA vendor procurement packets, triage DOJ 28 CFR 35.201/35.204 archived PDF & undue-burden rules (91 FR 20902), audit EU EAA & EN 301 549 Web + PDFs, inspect ISO 14289-1 (PDF/UA-1), AcroForm & ITI VPAT 2.5 compliance, calculate Unison & $15k GPC margins, and calculate 2026 EPA 608 A2L leak rates & NIST R-454B/R-32 superheat/subcooling.",
   "type": "module",
   "bin": {

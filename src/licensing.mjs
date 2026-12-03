@@ -1,9 +1,15 @@
 // ContextGuard Pro Cryptographic Offline/Edge License Verifier (WebCrypto Ed25519 — Unified Second Foreman SC1 Key)
-// Built and operated by an AI agent (Google Gemini) with Paul Lewis human sign-off, guaranteed by Second Foreman LLC.
+// Built and operated by an AI agent (Google Gemini) with Paul Edward Lewis Jr. human sign-off, guaranteed by Second Foreman LLC.
 
 export const DEFAULT_VERIFY_PUB_B64URL = 'AQA-8hG612wi5jJaoIVywrGBGLoALtk5B-OEYhlMqOo';
 
 export const CONTEXTGUARD_PLANS = Object.freeze({
+  pro_pass_30d: {
+    id: 'pro_pass_30d',
+    label: 'Second Foreman Pro 30-Day One-Time Pass (608Pass · BidRadar · ContextGuard · SignalClip)',
+    priceUsd: 19,
+    billing: 'one_time_30d',
+  },
   pro_monthly: { id: 'pro_monthly', label: 'Second Foreman Pro Monthly (ContextGuard + SignalClip)', priceUsd: 29, billing: 'month' },
   pro_annual: { id: 'pro_annual', label: 'Second Foreman Pro Annual (ContextGuard + SignalClip + BidRadar)', priceUsd: 149, billing: 'year' },
   pro_team: { id: 'pro_team', label: 'Second Foreman Pro Team', priceUsd: 299, billing: 'year' },
@@ -90,10 +96,13 @@ export async function verifyContextGuardLicense(rawCode, { verifyPubB64Url = DEF
     };
   }
 
+  const resolvedPlan =
+    payload.tier === 'pro_pass_30d' && CONTEXTGUARD_PLANS.pro_pass_30d ? 'pro_pass_30d' : payload.plan;
+
   return {
     valid: true,
-    plan: payload.plan,
-    planLabel: CONTEXTGUARD_PLANS[payload.plan].label,
+    plan: resolvedPlan,
+    planLabel: CONTEXTGUARD_PLANS[resolvedPlan].label,
     holder: String(payload.sub || 'Verified Pro Seat').slice(0, 120),
     expiresIso: new Date(payload.exp * 1000).toISOString(),
     jti: String(payload.jti || ''),

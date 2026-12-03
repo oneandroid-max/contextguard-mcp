@@ -20,6 +20,13 @@ import {
 } from '../src/core.mjs';
 import { verifyContextGuardLicense } from '../src/licensing.mjs';
 
+const MCP_PASS30_CHECKOUT_URL = 'https://secondforeman.com/api/checkout?plan=pass30&from=mcp';
+const MCP_PRO_MONTHLY_CHECKOUT_URL = 'https://secondforeman.com/api/checkout?plan=monthly&from=mcp';
+const MCP_PRO_ANNUAL_CHECKOUT_URL = 'https://secondforeman.com/api/checkout?plan=annual&from=mcp';
+const MCP_PDF99_CHECKOUT_URL = 'https://secondforeman.com/api/checkout?plan=pdf99&from=mcp';
+const SF_SAM_UEI = 'U4BYU2ELNVW1';
+const SF_CAGE_CODE = '280W0';
+
 const TARGET_PATTERNS = [
   'CLAUDE.md',
   'AGENTS.md',
@@ -127,12 +134,16 @@ function estimateAdaPdfRemediation(args = {}) {
     estimatedSavingsUsd: Math.max(0, legacyManualHighUsd - automatedHybridUsd),
     fitsFederalGpc15k: automatedHybridUsd <= 15000,
     fitsOklahomaStatePCard25k: automatedHybridUsd <= 25000,
+    samUei: SF_SAM_UEI,
+    cageCode: SF_CAGE_CODE,
+    singlePdfCheckoutUrl: MCP_PDF99_CHECKOUT_URL,
     freePage1ProofUrl: 'https://secondforeman.com/pdf-remediation/',
     calculatorUrl: 'https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/',
     exceptionsWorkbenchUrl: 'https://secondforeman.com/bidradar/ada-title-ii-exceptions-undue-burden-worksheet/',
     stateProcurementWorkbenchUrl: 'https://secondforeman.com/bidradar/state-procurement-pdaa-vadsir-scorer/',
-    proMonthlyCheckoutUrl: 'https://buy.stripe.com/bJeaEWbzU1Cd3Lt3wsfUQ05',
-    proAnnualCheckoutUrl: 'https://buy.stripe.com/8x214meM6cgRchZ1okfUQ06',
+    proPass30dCheckoutUrl: MCP_PASS30_CHECKOUT_URL,
+    proMonthlyCheckoutUrl: MCP_PRO_MONTHLY_CHECKOUT_URL,
+    proAnnualCheckoutUrl: MCP_PRO_ANNUAL_CHECKOUT_URL,
   };
 }
 
@@ -396,7 +407,7 @@ function triageAda28Cfr35Exceptions(args = {}, { isPro = false } = {}) {
   const previewWorksheetMarkdown = [
     ...mdHeader,
     ...fmtCheckRows(checkRows.slice(0, 2)),
-    `| ... *(Full 28 CFR §§ 35.201 / 35.204 Head-of-Entity Written Statement Draft & § 35.205 Matrix)* | *Pro Unlock* | *Unlock downloadable .md record & .csv inventory log with Second Foreman Pro ($29/mo or $149/yr).* |`,
+    `| ... *(Full 28 CFR §§ 35.201 / 35.204 Head-of-Entity Written Statement Draft & § 35.205 Matrix)* | *Pro Unlock* | *Unlock downloadable .md record & .csv inventory log with Second Foreman Pro ($19 30-day one-time pass, $29/mo, or $149/yr — ${MCP_PASS30_CHECKOUT_URL}) or $99 24h single-PDF remediation (${MCP_PDF99_CHECKOUT_URL}).* |`,
   ].join('\n');
 
   const fullWorksheetMarkdown = isPro
@@ -451,6 +462,8 @@ function triageAda28Cfr35Exceptions(args = {}, { isPro = false } = {}) {
     estimatedRemediationUsd,
     fitsFederalGpc15k: estimatedRemediationUsd <= 15000,
     fitsOklahomaStatePCard25k: estimatedRemediationUsd <= 25000,
+    samUei: SF_SAM_UEI,
+    cageCode: SF_CAGE_CODE,
     evaluate35204UndueBurden,
     undueBurden35204ProceduralComplete,
     evaluate35205MinimalImpact,
@@ -463,9 +476,11 @@ function triageAda28Cfr35Exceptions(args = {}, { isPro = false } = {}) {
     fullTriageCsv,
     workbenchUrl: 'https://secondforeman.com/bidradar/ada-title-ii-exceptions-undue-burden-worksheet/',
     estimatorUrl: 'https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/',
+    singlePdfCheckoutUrl: MCP_PDF99_CHECKOUT_URL,
     freePage1ProofUrl: 'https://secondforeman.com/pdf-remediation/',
-    proMonthlyCheckoutUrl: 'https://buy.stripe.com/bJeaEWbzU1Cd3Lt3wsfUQ05',
-    proAnnualCheckoutUrl: 'https://buy.stripe.com/8x214meM6cgRchZ1okfUQ06',
+    proPass30dCheckoutUrl: MCP_PASS30_CHECKOUT_URL,
+    proMonthlyCheckoutUrl: MCP_PRO_MONTHLY_CHECKOUT_URL,
+    proAnnualCheckoutUrl: MCP_PRO_ANNUAL_CHECKOUT_URL,
   };
 }
 
@@ -675,7 +690,7 @@ function scoreStateProcurementPdaa(args = {}, { isPro = false } = {}) {
   const previewPacketMarkdown = [
     ...mdHeader,
     ...fmtMd(checkRows.slice(0, 3)),
-    `| ... *(Full 10-Row PDAA & State Bid-Gate Matrix + 6-Section VADSIR Template + State Roadmap)* | *Pro Unlock* | *Unlock downloadable .md packet & .csv scoring sheet with Second Foreman Pro ($29/mo or $149/yr).* |`,
+    `| ... *(Full 10-Row PDAA & State Bid-Gate Matrix + 6-Section VADSIR Template + State Roadmap)* | *Pro Unlock* | *Unlock downloadable .md packet & .csv scoring sheet with Second Foreman Pro ($19 30-day one-time pass, $29/mo, or $149/yr — ${MCP_PASS30_CHECKOUT_URL}) or $99 24h single-PDF remediation (${MCP_PDF99_CHECKOUT_URL}).* |`,
   ].join('\n');
 
   const fullPacketMarkdown = isPro
@@ -747,6 +762,8 @@ function scoreStateProcurementPdaa(args = {}, { isPro = false } = {}) {
     untaggedPdfCount,
     totalPdfPages,
     estimatedPdfRemediationUsd,
+    samUei: SF_SAM_UEI,
+    cageCode: SF_CAGE_CODE,
     checks: isPro ? checkRows : checkRows.slice(0, 3),
     scopeDisclaimer,
     previewPacketMarkdown,
@@ -754,9 +771,11 @@ function scoreStateProcurementPdaa(args = {}, { isPro = false } = {}) {
     fullMatrixCsv,
     workbenchUrl: 'https://secondforeman.com/bidradar/state-procurement-pdaa-vadsir-scorer/',
     vpatAuditorUrl: 'https://secondforeman.com/bidradar/vpat-acroform-auditor/',
+    singlePdfCheckoutUrl: MCP_PDF99_CHECKOUT_URL,
     freePage1ProofUrl: 'https://secondforeman.com/pdf-remediation/',
-    proMonthlyCheckoutUrl: 'https://buy.stripe.com/bJeaEWbzU1Cd3Lt3wsfUQ05',
-    proAnnualCheckoutUrl: 'https://buy.stripe.com/8x214meM6cgRchZ1okfUQ06',
+    proPass30dCheckoutUrl: MCP_PASS30_CHECKOUT_URL,
+    proMonthlyCheckoutUrl: MCP_PRO_MONTHLY_CHECKOUT_URL,
+    proAnnualCheckoutUrl: MCP_PRO_ANNUAL_CHECKOUT_URL,
   };
 }
 
@@ -1107,7 +1126,7 @@ function calculateA2lRoomChargeLimit(args = {}, { isPro = false } = {}) {
   const previewChecklistMarkdown = [
     ...mdHeader,
     ...fmtMd(checkRows.slice(0, 3)),
-    `| ... *(Full 8-Gate UL 60335-2-40 & ASHRAE 15.2 Commissioning Matrix + Field Sign-Off Block)* | *Pro Unlock* | *Unlock downloadable .md permit sheet & .csv room schedule with Second Foreman Pro ($29/mo or $149/yr).* |`,
+    `| ... *(Full 8-Gate UL 60335-2-40 & ASHRAE 15.2 Commissioning Matrix + Field Sign-Off Block)* | *Pro Unlock* | *Unlock downloadable .md permit sheet & .csv room schedule with Second Foreman Pro ($19 30-day one-time pass, $29/mo, or $149/yr — ${MCP_PASS30_CHECKOUT_URL}).* |`,
   ].join('\n');
 
   const fullChecklistMarkdown = isPro
@@ -1209,8 +1228,9 @@ function calculateA2lRoomChargeLimit(args = {}, { isPro = false } = {}) {
     superheatCalculatorUrl: 'https://secondforeman.com/epa-608-practice-test/superheat-subcooling-calculator/',
     leakRateCalculatorUrl: 'https://secondforeman.com/epa-608-practice-test/leak-rate-calculator/',
     simulatorUrl: 'https://secondforeman.com/epa-608-practice-test/',
-    proMonthlyCheckoutUrl: 'https://buy.stripe.com/bJeaEWbzU1Cd3Lt3wsfUQ05',
-    proAnnualCheckoutUrl: 'https://buy.stripe.com/8x214meM6cgRchZ1okfUQ06',
+    proPass30dCheckoutUrl: MCP_PASS30_CHECKOUT_URL,
+    proMonthlyCheckoutUrl: MCP_PRO_MONTHLY_CHECKOUT_URL,
+    proAnnualCheckoutUrl: MCP_PRO_ANNUAL_CHECKOUT_URL,
   };
 }
 
@@ -1328,6 +1348,10 @@ async function auditPublicWebpageWcagPdf(rawUrl, fetchImpl = globalThis.fetch) {
       linkedPdfCount: linkedPdfs.length,
       linkedPdfSamples: linkedPdfs.slice(0, 10),
       estimatedPdfRemediationUsd: Math.round(linkedPdfs.length * 6 * 1.5),
+      samUei: SF_SAM_UEI,
+      cageCode: SF_CAGE_CODE,
+      singlePdfCheckoutUrl: MCP_PDF99_CHECKOUT_URL,
+      proPass30dCheckoutUrl: MCP_PASS30_CHECKOUT_URL,
       freePage1ProofUrl: 'https://secondforeman.com/pdf-remediation/',
       costEstimatorUrl: 'https://secondforeman.com/bidradar/ada-title-ii-pdf-estimator/',
     };
@@ -1404,7 +1428,7 @@ export async function handleMcpRequest(req, options = {}) {
         capabilities: { tools: {} },
         serverInfo: {
           name: 'contextguard-mcp',
-          version: '1.8.0',
+          version: '1.8.1',
         },
       },
     };
@@ -1889,6 +1913,9 @@ export async function handleMcpRequest(req, options = {}) {
           fitsFederalGpc15k: buyerAwardTotalUsd <= 15000,
           fitsOklahomaPcard25k: buyerAwardTotalUsd <= 25000,
           passesProfitFloor: netProfitUsd >= minProfit && netMarginPct >= targetMargin,
+          samUei: SF_SAM_UEI,
+          cageCode: SF_CAGE_CODE,
+          proPass30dCheckoutUrl: MCP_PASS30_CHECKOUT_URL,
           calculatorUrl: 'https://secondforeman.com/bidradar/unison-gpc-margin-calculator/',
         };
         return {
@@ -2018,6 +2045,10 @@ export async function handleMcpRequest(req, options = {}) {
             pdfUaScore === 100 && formAddon === 0
               ? 0
               : Math.round((pageCount * (isScannedLikely ? 3.0 : 1.5) + formAddon) * 100) / 100,
+          samUei: SF_SAM_UEI,
+          cageCode: SF_CAGE_CODE,
+          singlePdfCheckoutUrl: MCP_PDF99_CHECKOUT_URL,
+          proPass30dCheckoutUrl: MCP_PASS30_CHECKOUT_URL,
           inspectorUrl: 'https://secondforeman.com/bidradar/pdf-ua-file-inspector/',
         };
         return {
@@ -2284,7 +2315,7 @@ export async function handleMcpRequest(req, options = {}) {
         const previewVpatMarkdown = [
           ...headerBlock,
           ...fmtRows(allCriteria.slice(0, 4)),
-          `| ... *(10 additional Section 508 / ISO 14289-1 / HHS 504 / HB21-1110 criteria)* | *Pro Unlock* | *Locked on Free Preview* | *Unlock full 14-criterion VPAT 2.5 .md & .csv download with Second Foreman Pro ($29/mo or $149/yr).* |`,
+          `| ... *(10 additional Section 508 / ISO 14289-1 / HHS 504 / HB21-1110 criteria)* | *Pro Unlock* | *Locked on Free Preview* | *Unlock full 14-criterion VPAT 2.5 .md & .csv download with Second Foreman Pro ($19 30-day one-time pass, $29/mo, or $149/yr — ${MCP_PASS30_CHECKOUT_URL}) or $99 24h single-PDF remediation (${MCP_PDF99_CHECKOUT_URL}).* |`,
         ].join('\n');
         const fullVpatMarkdown = isPro ? [...headerBlock, ...fmtRows(allCriteria)].join('\n') : null;
         const fullVpatCsv = isPro
@@ -2320,15 +2351,19 @@ export async function handleMcpRequest(req, options = {}) {
           hasFormStructTag,
           isScannedLikely,
           estimatedFormRemediationUsd,
+          samUei: SF_SAM_UEI,
+          cageCode: SF_CAGE_CODE,
           vpatPreviewCriteria: allCriteria.slice(0, 4),
           vpatCriteria: isPro ? allCriteria : allCriteria.slice(0, 4),
           previewVpatMarkdown,
           fullVpatMarkdown,
           fullVpatCsv,
           auditorUrl: 'https://secondforeman.com/bidradar/vpat-acroform-auditor/',
+          singlePdfCheckoutUrl: MCP_PDF99_CHECKOUT_URL,
           freePage1ProofUrl: 'https://secondforeman.com/pdf-remediation/',
-          proMonthlyCheckoutUrl: 'https://buy.stripe.com/bJeaEWbzU1Cd3Lt3wsfUQ05',
-          proAnnualCheckoutUrl: 'https://buy.stripe.com/8x214meM6cgRchZ1okfUQ06',
+          proPass30dCheckoutUrl: MCP_PASS30_CHECKOUT_URL,
+          proMonthlyCheckoutUrl: MCP_PRO_MONTHLY_CHECKOUT_URL,
+          proAnnualCheckoutUrl: MCP_PRO_ANNUAL_CHECKOUT_URL,
         };
         return {
           jsonrpc: '2.0',
@@ -2615,7 +2650,7 @@ export async function handleMcpRequest(req, options = {}) {
         const previewStatementMarkdown = [
           ...statementHeader,
           ...fmtRows(allClauses.slice(0, 4)),
-          `| ... *(12 additional EN 301 549 v3.2.1 / v4.1.1 & EAA Annex V clauses)* | *Pro Unlock* | *Locked on Free Preview* | *Unlock full 16-clause EAA Annex V Statement (.md) + Matrix (.csv) with Second Foreman Pro ($29/mo or $149/yr).* |`,
+          `| ... *(12 additional EN 301 549 v3.2.1 / v4.1.1 & EAA Annex V clauses)* | *Pro Unlock* | *Locked on Free Preview* | *Unlock full 16-clause EAA Annex V Statement (.md) + Matrix (.csv) with Second Foreman Pro ($19 30-day one-time pass, $29/mo, or $149/yr — ${MCP_PASS30_CHECKOUT_URL}) or $99 24h single-PDF remediation (${MCP_PDF99_CHECKOUT_URL}).* |`,
         ].join('\n');
         const fullStatementMarkdown = isPro
           ? [
@@ -2646,15 +2681,19 @@ export async function handleMcpRequest(req, options = {}) {
           eaaReadinessScore,
           grade,
           estimatedRemediationUsd,
+          samUei: SF_SAM_UEI,
+          cageCode: SF_CAGE_CODE,
           clauseCount: allClauses.length,
           clauses: isPro ? allClauses : allClauses.slice(0, 4),
           previewStatementMarkdown,
           fullStatementMarkdown,
           fullClauseCsv,
           auditorUrl: 'https://secondforeman.com/bidradar/eaa-en-301-549-auditor/',
+          singlePdfCheckoutUrl: MCP_PDF99_CHECKOUT_URL,
           freePage1ProofUrl: 'https://secondforeman.com/pdf-remediation/',
-          proMonthlyCheckoutUrl: 'https://buy.stripe.com/bJeaEWbzU1Cd3Lt3wsfUQ05',
-          proAnnualCheckoutUrl: 'https://buy.stripe.com/8x214meM6cgRchZ1okfUQ06',
+          proPass30dCheckoutUrl: MCP_PASS30_CHECKOUT_URL,
+          proMonthlyCheckoutUrl: MCP_PRO_MONTHLY_CHECKOUT_URL,
+          proAnnualCheckoutUrl: MCP_PRO_ANNUAL_CHECKOUT_URL,
         };
         return {
           jsonrpc: '2.0',
@@ -2766,8 +2805,9 @@ export async function handleMcpRequest(req, options = {}) {
           proCommissioningCsv,
           calculatorUrl: 'https://secondforeman.com/epa-608-practice-test/superheat-subcooling-calculator/',
           simulatorUrl: 'https://secondforeman.com/epa-608-practice-test/',
-          proMonthlyCheckoutUrl: 'https://buy.stripe.com/bJeaEWbzU1Cd3Lt3wsfUQ05',
-          proAnnualCheckoutUrl: 'https://buy.stripe.com/8x214meM6cgRchZ1okfUQ06',
+          proPass30dCheckoutUrl: MCP_PASS30_CHECKOUT_URL,
+          proMonthlyCheckoutUrl: MCP_PRO_MONTHLY_CHECKOUT_URL,
+          proAnnualCheckoutUrl: MCP_PRO_ANNUAL_CHECKOUT_URL,
         };
         return {
           jsonrpc: '2.0',
@@ -2871,8 +2911,9 @@ async function runCli() {
       } else {
         console.log('\nNo context-bloat or compaction-loop hazards detected.');
       }
-      console.log('\nWeb Workbench, Chrome MV3 Extension & Pro Key ($29/mo | $149/yr): https://secondforeman.com/contextguard/');
-      console.log('Open Public B2B Bid & Compliance Radar: https://secondforeman.com/bidradar/\n');
+      console.log(`\nPro Pass ($19 30-day one-time pass, no auto-renewal | $29/mo | $149/yr): ${MCP_PASS30_CHECKOUT_URL}`);
+      console.log(`24h Single-PDF Remediation (<=50 pages — $99 Stripe | SAM.gov UEI: ${SF_SAM_UEI} · CAGE: ${SF_CAGE_CODE}): ${MCP_PDF99_CHECKOUT_URL}`);
+      console.log('Web Workbench & Chrome MV3 Extension: https://secondforeman.com/contextguard/\n');
     }
     const maxIdx = args.indexOf('--max-boot-tokens');
     if (maxIdx >= 0 && args[maxIdx + 1]) {
@@ -2923,16 +2964,21 @@ async function runCli() {
     return;
   }
 
-  console.log(`ContextGuard v1.8.0 — AI-Coding Token-Burn Auditor & MCP Server (Second Foreman LLC)
+  console.log(`ContextGuard v1.8.1 — AI-Coding Token-Burn Auditor & MCP Server (Second Foreman LLC · UEI: ${SF_SAM_UEI} · CAGE: ${SF_CAGE_CODE})
 
 Usage:
-  npx github:oneandroid-max/contextguard-mcp audit [dir] [--max-boot-tokens 6000] [--json]
-  npx github:oneandroid-max/contextguard-mcp slim [dir] [--write]
-  npx github:oneandroid-max/contextguard-mcp clip <file> [--budget 3000]
-  npx github:oneandroid-max/contextguard-mcp bids [--category web_redesign|ada_pdf|it_software]
-  npx github:oneandroid-max/contextguard-mcp --mcp
+  npx -y secondforeman-mcp audit [dir] [--max-boot-tokens 6000] [--json]
+  npx -y secondforeman-mcp slim [dir] [--write]
+  npx -y secondforeman-mcp clip <file> [--budget 3000]
+  npx -y secondforeman-mcp bids [--category web_redesign|ada_pdf|it_software]
+  npx -y secondforeman-mcp --mcp
 
-Live Web Workbench, Chrome Extension & Pro Suite:
+Instant Self-Serve Pro Pass & 24h PDF/UA-1 Remediation:
+  $19 30-Day One-Time Pro Pass (No Auto-Renewal): ${MCP_PASS30_CHECKOUT_URL}
+  $99 24-Hour Single-PDF Remediation (<=50 pp):   ${MCP_PDF99_CHECKOUT_URL}
+  Monthly ($29/mo) / Annual ($149/yr):            ${MCP_PRO_MONTHLY_CHECKOUT_URL}
+
+Live Web Workbench, Chrome Extension & Calculators:
   https://secondforeman.com/contextguard/
   https://secondforeman.com/bidradar/
   https://secondforeman.com/bidradar/state-procurement-pdaa-vadsir-scorer/
