@@ -40,10 +40,10 @@ test('compileSlimArtifacts builds <5 KB START.md and compressWebDocument strips 
   assert.ok(!clip.markdown.includes('const x ='));
 });
 
-test('MCP JSON-RPC handler v1.8.0 answers initialize, tools/list (16 annotated tools), ADA/PDAA-VADSIR/28-CFR-35/EAA/EPA/HVAC/A2L/GovCon/PDF-UA/AcroForm-VPAT/Repo tools, and SSRF guards', async () => {
+test('MCP JSON-RPC handler v1.8.1 answers initialize, tools/list (16 annotated tools), ADA/PDAA-VADSIR/28-CFR-35/EAA/EPA/HVAC/A2L/GovCon/PDF-UA/AcroForm-VPAT/Repo tools, and SSRF guards', async () => {
   const initRes = await handleMcpRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
   assert.equal(initRes.result.serverInfo.name, 'contextguard-mcp');
-  assert.equal(initRes.result.serverInfo.version, '1.8.0');
+  assert.equal(initRes.result.serverInfo.version, '1.8.1');
 
   const listRes = await handleMcpRequest({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
   assert.equal(listRes.result.tools.length, 16);
@@ -70,6 +70,10 @@ test('MCP JSON-RPC handler v1.8.0 answers initialize, tools/list (16 annotated t
   const adaJson = JSON.parse(adaRes.result.content[0].text);
   assert.equal(adaJson.totalPages, 200);
   assert.equal(adaJson.fitsFederalGpc15k, true);
+  assert.equal(adaJson.samUei, 'U4BYU2ELNVW1');
+  assert.equal(adaJson.cageCode, '280W0');
+  assert.equal(adaJson.singlePdfCheckoutUrl, 'https://secondforeman.com/api/checkout?plan=pdf99&from=mcp');
+  assert.equal(adaJson.proPass30dCheckoutUrl, 'https://secondforeman.com/api/checkout?plan=pass30&from=mcp');
   assert.equal(adaJson.exceptionsWorkbenchUrl, 'https://secondforeman.com/bidradar/ada-title-ii-exceptions-undue-burden-worksheet/');
   assert.equal(adaJson.stateProcurementWorkbenchUrl, 'https://secondforeman.com/bidradar/state-procurement-pdaa-vadsir-scorer/');
   assert.ok(adaJson.deadlineLabel.includes('April 26, 2027') && adaJson.deadlineLabel.includes('91 FR 20902'));
@@ -638,10 +642,31 @@ test('MCP JSON-RPC handler v1.8.0 answers initialize, tools/list (16 annotated t
   }
 });
 
-test('Ed25519 license verifier rejects malformed tokens cleanly', async () => {
+test('Ed25519 license verifier rejects malformed tokens cleanly and accepts $19 pro_pass_30d SC1 tokens', async () => {
   const bad = await verifyContextGuardLicense('SC1.invalid.token');
   assert.equal(bad.valid, false);
   assert.ok(estimateTokens('hello world') >= 2);
+
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+  const pubRaw = publicKey.export({ type: 'spki', format: 'der' }).subarray(-32);
+  const pubB64Url = Buffer.from(pubRaw).toString('base64url');
+  const nowSec = Math.floor(Date.now() / 1000);
+  const payloadSeg = Buffer.from(
+    JSON.stringify({
+      v: 1,
+      plan: 'pro_monthly',
+      tier: 'pro_pass_30d',
+      sub: 'buyer@example.com',
+      iat: nowSec,
+      exp: nowSec + 31 * 86400,
+      jti: 'sc_pass30_test',
+    })
+  ).toString('base64url');
+  const sigSeg = crypto.sign(null, Buffer.from(`SC1.${payloadSeg}`), privateKey).toString('base64url');
+  const verified = await verifyContextGuardLicense(`SC1.${payloadSeg}.${sigSeg}`, { verifyPubB64Url: pubB64Url });
+  assert.equal(verified.valid, true);
+  assert.equal(verified.plan, 'pro_pass_30d');
+  assert.ok(verified.planLabel.includes('30-Day One-Time Pass'));
 });
 
 test('All 27 OIDC MCP Registry descriptors meet Official MCP Registry schema bounds and README links live Chrome Web Store items', async () => {
@@ -669,7 +694,7 @@ test('All 27 OIDC MCP Registry descriptors meet Official MCP Registry schema bou
     assert.equal(spec.name, `io.github.oneandroid-max/${dir}`);
     assert.ok(spec.name.length <= 64, `${spec.name} exceeds 64 chars`);
     assert.ok(spec.description.length <= 100, `${spec.name} description exceeds 100 chars`);
-    assert.equal(spec.version, '1.8.0', `${spec.name} version must be 1.8.0`);
+    assert.equal(spec.version, '1.8.1', `${spec.name} version must be 1.8.1`);
     assert.ok(spec.websiteUrl.startsWith('https://secondforeman.com/'));
     assert.ok(spec.websiteUrl.endsWith('/?ref=mcp-registry'), `${spec.name} websiteUrl must carry ?ref=mcp-registry`);
     assert.equal(spec.remotes[0].url, 'https://secondforeman.com/api/mcp');
@@ -682,18 +707,24 @@ test('All 27 OIDC MCP Registry descriptors meet Official MCP Registry schema bou
   assert.equal(specA2l.websiteUrl, 'https://secondforeman.com/epa-608-practice-test/a2l-charge-limit-calculator/?ref=mcp-registry');
   const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
   const rootSrv = JSON.parse(fs.readFileSync(path.join(repoRoot, 'server.json'), 'utf8'));
-  assert.equal(pkg.version, '1.8.0');
-  assert.equal(rootSrv.version, '1.8.0');
+  assert.equal(pkg.version, '1.8.1');
+  assert.equal(rootSrv.version, '1.8.1');
   assert.equal(rootSrv.websiteUrl, 'https://secondforeman.com/contextguard/?ref=mcp-registry');
   const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
   assert.ok(readme.includes('https://chromewebstore.google.com/detail/chdlakehgngdamohjclpefafedagegom'));
   assert.ok(readme.includes('https://chromewebstore.google.com/detail/gmoeoooobgmecpnikopanmilbebjdphf'));
+  assert.ok(readme.includes('https://secondforeman.com/api/checkout?plan=pass30&from=mcp'));
+  assert.ok(readme.includes('https://secondforeman.com/api/checkout?plan=pdf99&from=mcp'));
+  assert.ok(readme.includes('CAGE: 280W0'));
+  assert.ok(!readme.includes('buy.stripe.com'));
   assert.ok(readme.includes('https://secondforeman.com/bidradar/ada-title-ii-exceptions-undue-burden-worksheet/'));
   assert.ok(readme.includes('https://secondforeman.com/bidradar/state-procurement-pdaa-vadsir-scorer/'));
   assert.ok(readme.includes('https://secondforeman.com/epa-608-practice-test/a2l-charge-limit-calculator/'));
   assert.ok(readme.includes('ada_triage_28cfr35_exceptions'));
   assert.ok(readme.includes('ada_score_state_procurement_pdaa'));
   assert.ok(readme.includes('epa608_calculate_a2l_room_charge_limit'));
+  const binSrc = fs.readFileSync(path.join(repoRoot, 'bin', 'contextguard.mjs'), 'utf8');
+  assert.ok(!binSrc.includes('buy.stripe.com'), 'bin/contextguard.mjs must route all Stripe links through /api/checkout');
   assert.equal(typeof pkg.scripts?.build, 'string', 'package.json must expose scripts.build for Glama pnpm run build');
 });
 
@@ -728,6 +759,7 @@ test('Zero-arg piped stdio invocation (Glama mcp-proxy -- node ./bin/contextguar
   const initMsg = JSON.parse(out[0]);
   const listMsg = JSON.parse(out[1]);
   assert.equal(initMsg.result?.serverInfo?.name, 'contextguard-mcp');
+  assert.equal(initMsg.result?.serverInfo?.version, '1.8.1');
   assert.equal(listMsg.result?.tools?.length, 16);
 });
 
@@ -756,7 +788,10 @@ test('secondforeman-mcp npm publishing manifest and GitHub Actions workflow are 
     const symlinkPath = path.join(tmpDir, 'secondforeman-mcp');
     fs.symlinkSync(path.join(rootDir, 'bin', 'contextguard.mjs'), symlinkPath);
     const helpOut = execFileSync(process.execPath, [symlinkPath, '--help'], { encoding: 'utf8' });
-    assert.ok(helpOut.includes('ContextGuard'), 'invoking via .bin/secondforeman-mcp symlink must execute CLI');
+    assert.ok(helpOut.includes('ContextGuard v1.8.1'), 'invoking via .bin/secondforeman-mcp symlink must execute CLI v1.8.1');
+    assert.ok(helpOut.includes('https://secondforeman.com/api/checkout?plan=pass30&from=mcp'));
+    assert.ok(helpOut.includes('https://secondforeman.com/api/checkout?plan=pdf99&from=mcp'));
+    assert.ok(helpOut.includes('CAGE: 280W0'));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
